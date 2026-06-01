@@ -1,0 +1,67 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Login1 } from "@/components/ui/login-1";
+import { GoogleAccountPicker } from "@/components/auth/google-account-picker";
+import { useAuth } from "@/components/providers/auth-provider";
+import { getPostLoginPath } from "@/lib/mock/data";
+
+export function LoginScreen() {
+  const router = useRouter();
+  const { user, isLoading, login, institutionalEmails } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [googleOpen, setGoogleOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && user) {
+      router.replace(getPostLoginPath(user));
+    }
+  }, [user, isLoading, router]);
+
+  function handleGoogleSelect(selectedEmail: string) {
+    setEmail(selectedEmail);
+    setError("");
+    const el = document.getElementById("password") as HTMLInputElement | null;
+    el?.focus();
+  }
+
+  async function handleSubmit() {
+    setLoading(true);
+    setError("");
+    if (!email.trim()) {
+      setError("Seleccione ou introduza o seu e-mail institucional.");
+      setLoading(false);
+      return;
+    }
+    const result = login(email, password);
+    if (!result.ok) setError(result.error ?? "Erro ao entrar.");
+    setLoading(false);
+  }
+
+  return (
+    <>
+      <Login1
+        logoSrc="/logo.png"
+        email={email}
+        password={password}
+        institutionalEmails={institutionalEmails}
+        onEmailChange={setEmail}
+        onPasswordChange={setPassword}
+        onSubmit={handleSubmit}
+        onGoogleClick={() => setGoogleOpen(true)}
+        error={error}
+        onErrorDismiss={() => setError("")}
+        isLoading={loading}
+      />
+      <GoogleAccountPicker
+        open={googleOpen}
+        onOpenChange={setGoogleOpen}
+        onSelect={handleGoogleSelect}
+      />
+    </>
+  );
+}

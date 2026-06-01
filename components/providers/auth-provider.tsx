@@ -1,0 +1,318 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { useRouter } from "next/navigation";
+import type { User } from "@/lib/types";
+import {
+  clearPasswordReset,
+  findUserInRegistry,
+  getPasswordReset,
+  loadUserRegistry,
+  setPasswordReset,
+  upsertUser,
+} from "@/lib/auth/storage";
+import {
+  getInstitutionalEmails,
+  getPostLoginPath,
+  INSTITUTIONAL_DOMAIN,
+  isInstitutionalEmail,
+  mockUsers,
+} from "@/lib/mock/data";
+
+const SESSION_KEY = "sgs-auth-user";
+
+interface AuthContextValue {
+  user: User | null;
+  users: User[];
+  institutionalEmails: string[];
+  isLoading: boolean;
+  login: (email: string, password: string) => { ok: boolean; error?: string };
+  loginInstitutional: (email: string, password: string) => { ok: boolean; error?: string };
+  logout: () => void;
+  register: (data: {
+    name: string;
+    email: string;
+    password: string;
+    code: string;
+  }) => { ok: boolean; error?: string };
+  updateProfile: (data: Partial<User>) => { ok: boolean; error?: string };
+  requestPasswordReset: (email: string) => { ok: boolean; error?: string; demoCode?: string };
+  resetPassword: (data: {
+    email: string;
+    code: string;
+    password: string;
+  }) => { ok: boolean; error?: string };
+  pendingCode: string | null;
+  setPendingRegistration: (data: {
+    name: string;
+    email: string;
+    password: string;
+  }) => string;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [users, setUsers] = useState<User[]>(mockUsers);
+  const [isLoading, setIsLoading] = useState(true);
+  const [pendingCode, setPendingCode] = useState<string | null>(null);
+  const [pendingReg, setPendingReg] = useState<{
+    name: string;
+    email: string;
+    password: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const registry = loadUserRegistry(mockUsers);
+    setUsers(registry);
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (raw) {
+        const session = JSON.parse(raw) as User;
+        const role =
+          (session.role as string) === "employee" ? "requester" : session.role;
+        const normalized = { ...session, role } as User;
+        const fresh = registry.find((u) => u.id === normalized.id) ?? normalized;
+        setUser(fresh);
+      }
+    } catch {
+      localStorage.removeItem(SESSION_KEY);
+    }
+    setIsLoading(false);
+  }, []);
+
+  const persistSession = useCallback((next: User | null) => {
+    setUser(next);
+    if (next) {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+    }
+  }, []);
+
+  const syncUser = useCallback(
+    (updated: User) => {
+      const nextUsers = upsertUser(users, updated);
+      setUsers(nextUsers);
+      persistSession(updated);
+      return nextUsers;
+    },
+    [users, persistSession]
+  );
+
+  const navigateAfterAuth = useCallback(
+    (u: User) => {
+      router.push(getPostLoginPath(u));
+    },
+    [router]
+  );
+
+  const login = useCallback(
+    (email: string, password: string) => {
+      const found = findUserInRegistry(users, email, password);
+      if (!found) {
+        return { ok: false, error: "E-mail ou palavra-passe incorrectos." };
+      }
+      persistSession(found);
+      navigateAfterAuth(found);
+      return { ok: true };
+    },
+    [users, persistSession, navigateAfterAuth]
+  );
+
+  const loginInstitutional = useCallback(
+    (email: string, password: string) => {
+      const normalized = email.toLowerCase().trim();
+      if (!isInstitutionalEmail(normalized)) {
+        return {
+          ok: false,
+          error: `Utilize o seu e-mail institucional (${INSTITUTIONAL_DOMAIN}).`,
+        };
+      }
+      const found = findUserInRegistry(users, normalized, password);
+      if (!found) {
+        return {
+          ok: false,
+          error: "Conta não encontrada. Crie uma conta ou recupere a palavra-passe.",
+        };
+      }
+      persistSession(found);
+      navigateAfterAuth(found);
+      return { ok: true };
+    },
+    [users, persistSession, navigateAfterAuth]
+  );
+
+  const logout = useCallback(() => {
+    persistSession(null);
+    router.push("/login");
+  }, [persistSession, router]);
+
+  const setPendingRegistration = useCallback(
+    (data: { name: string; email: string; password: string }) => {
+      const code = String(Math.floor(10000 + Math.random() * 90000));
+      setPendingReg(data);
+      setPendingCode(code);
+      return code;
+    },
+    []
+  );
+
+  const register = useCallback(
+    (data: { name: string; email: string; password: string; code: string }) => {
+      if (!pendingReg || !pendingCode) {
+        return { ok: false, error: "Reinicie o processo de registo." };
+      }
+      if (data.code !== pendingCode) {
+        return { ok: false, error: "Código de verificação inválido." };
+      }
+      if (!isInstitutionalEmail(data.email)) {
+        return {
+          ok: false,
+          error: `O e-mail deve terminar em ${INSTITUTIONAL_DOMAIN}.`,
+        };
+      }
+      const newUser: User = {
+        id: `u-new-${Date.now()}`,
+        name: data.name,
+        email: data.email.toLowerCase().trim(),
+        password: data.password,
+        role: "requester",
+        facultyId: "",
+        departmentId: "",
+        profileComplete: false,
+      };
+      const nextUsers = upsertUser(users, newUser);
+      setUsers(nextUsers);
+      persistSession(newUser);
+      setPendingReg(null);
+      setPendingCode(null);
+      router.push(getPostLoginPath(newUser));
+      return { ok: true };
+    },
+    [pendingCode, pendingReg, users, persistSession, router]
+  );
+
+  const updateProfile = useCallback(
+    (data: Partial<User>) => {
+      if (!user) return { ok: false, error: "Sessão expirada." };
+      if (!data.facultyId || !data.departmentId) {
+        return { ok: false, error: "Seleccione faculdade e departamento." };
+      }
+      const updated: User = {
+        ...user,
+        ...data,
+        profileComplete: true,
+      };
+      syncUser(updated);
+      if (!user.profileComplete) {
+        router.push(getPostLoginPath(updated));
+      }
+      return { ok: true };
+    },
+    [user, syncUser, router]
+  );
+
+  const requestPasswordReset = useCallback(
+    (email: string) => {
+      const normalized = email.toLowerCase().trim();
+      if (!isInstitutionalEmail(normalized)) {
+        return {
+          ok: false,
+          error: `Indique um e-mail ${INSTITUTIONAL_DOMAIN}.`,
+        };
+      }
+      const found = findUserInRegistry(users, normalized);
+      if (!found) {
+        return { ok: false, error: "Não existe conta com este e-mail." };
+      }
+      const code = String(Math.floor(10000 + Math.random() * 90000));
+      setPasswordReset(normalized, code);
+      return { ok: true, demoCode: code };
+    },
+    [users]
+  );
+
+  const resetPassword = useCallback(
+    (data: { email: string; code: string; password: string }) => {
+      const pending = getPasswordReset();
+      const normalized = data.email.toLowerCase().trim();
+      if (!pending || pending.email !== normalized) {
+        return { ok: false, error: "Pedido expirado. Solicite novo código." };
+      }
+      if (pending.code !== data.code) {
+        return { ok: false, error: "Código incorrecto." };
+      }
+      if (data.password.length < 6) {
+        return { ok: false, error: "A palavra-passe deve ter pelo menos 6 caracteres." };
+      }
+      const found = findUserInRegistry(users, normalized);
+      if (!found) {
+        return { ok: false, error: "Utilizador não encontrado." };
+      }
+      const updated = { ...found, password: data.password };
+      const nextUsers = upsertUser(users, updated);
+      setUsers(nextUsers);
+      clearPasswordReset();
+      return { ok: true };
+    },
+    [users]
+  );
+
+  const institutionalEmails = useMemo(
+    () => getInstitutionalEmails(users),
+    [users]
+  );
+
+  const value = useMemo(
+    () => ({
+      user,
+      users,
+      institutionalEmails,
+      isLoading,
+      login,
+      loginInstitutional,
+      logout,
+      register,
+      updateProfile,
+      requestPasswordReset,
+      resetPassword,
+      pendingCode,
+      setPendingRegistration,
+    }),
+    [
+      user,
+      users,
+      institutionalEmails,
+      isLoading,
+      login,
+      loginInstitutional,
+      logout,
+      register,
+      updateProfile,
+      requestPasswordReset,
+      resetPassword,
+      pendingCode,
+      setPendingRegistration,
+    ]
+  );
+
+  return (
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth deve ser usado dentro de AuthProvider");
+  return ctx;
+}

@@ -1,0 +1,63 @@
+import type { Ticket, TicketPriority } from "@/lib/types";
+
+const STORAGE_KEY = "sgs-tickets";
+
+export const defaultTickets: Ticket[] = [
+  {
+    id: "tk-001",
+    title: "Computador não liga",
+    description: "O PC da secretaria não inicia após actualização.",
+    status: "em_progresso",
+    priority: "alta",
+    facultyId: "fac-servicos-centrais",
+    departmentId: "dep-departamento-de-infraestrutura-tecnologica-e-assistencia-tecnica",
+    createdByUserId: "u-emp-1",
+    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+  },
+  {
+    id: "tk-002",
+    title: "Acesso ao sistema académico",
+    description: "Não consigo entrar no portal com credenciais institucionais.",
+    status: "aberto",
+    priority: null,
+    facultyId: "fac-engenharias",
+    departmentId: "dep-departamento-de-engenharia-informatica",
+    createdByUserId: "u-emp-1",
+    createdAt: new Date(Date.now() - 86400000).toISOString(),
+  },
+];
+
+export function loadTickets(): Ticket[] {
+  if (typeof window === "undefined") return defaultTickets;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultTickets));
+      return defaultTickets;
+    }
+    return JSON.parse(raw) as Ticket[];
+  } catch {
+    return defaultTickets;
+  }
+}
+
+export function saveTickets(tickets: Ticket[]) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
+}
+
+export function addTicket(ticket: Ticket) {
+  const tickets = loadTickets();
+  const next = [ticket, ...tickets];
+  saveTickets(next);
+  return next;
+}
+
+export function updateTicketPriority(ticketId: string, priority: TicketPriority) {
+  const tickets = loadTickets();
+  const next = tickets.map((t) =>
+    t.id === ticketId ? { ...t, priority } : t
+  );
+  saveTickets(next);
+  return next;
+}
