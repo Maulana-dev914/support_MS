@@ -135,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!isInstitutionalEmail(normalized)) {
         return {
           ok: false,
-          error: `Utilize o seu e-mail institucional (${INSTITUTIONAL_DOMAIN}).`,
+          error: `Utilize o seu e-mail Tec Service (${INSTITUTIONAL_DOMAIN}).`,
         };
       }
       const found = findUserInRegistry(users, normalized, password);

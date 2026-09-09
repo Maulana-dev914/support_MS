@@ -6,9 +6,9 @@ import { Providers } from "@/components/providers/providers";
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "SGS APP — Suporte UniRovuma",
+  title: "SGS APP — Tec Service",
   description:
-    "Plataforma centralizada para gestão de suporte técnico institucional",
+    "Plataforma centralizada para gestão de suporte técnico — Tec Service",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -16,8 +16,8 @@ export const metadata: Metadata = {
     title: "SGS APP",
   },
   icons: {
-    icon: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
-    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    icon: [{ url: "/tec-icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/tec-icon-192.png", sizes: "192x192", type: "image/png" }],
   },
 };
 

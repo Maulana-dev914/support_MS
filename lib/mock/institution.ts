@@ -1,6 +1,6 @@
 import type { Department, Faculty } from "@/lib/types";
 
-/** Faculdades académicas da Universidade Rovuma */
+/** Departamentos e faculdades (dados de demonstração) */
 export const faculties: Faculty[] = [
   { id: "fac-ciencias", name: "Faculdade de Ciências", acronym: "FC" },
   { id: "fac-letras", name: "Faculdade de Letras", acronym: "FL" },
@@ -38,12 +38,12 @@ const centralFacultyId = "fac-servicos-centrais";
 
 const departmentNames: string[] = [
   "Departamento de Planificação e Orçamento",
-  "Departamento de Estatística, Monitoria e Desenvolvimento Institucional",
+  "Departamento de Estatística e Desenvolvimento",
   "Departamento de Assessoria Jurídica e Contencioso",
   "Departamento de Normalização e Divulgação da Legislação",
   "Departamento de Comunicação",
   "Departamento de Relações Públicas e Marketing",
-  "Departamento de Política Institucional e Evidências",
+  "Departamento de Qualidade e Evidências",
   "Departamento de Avaliação, Gestão de Sistemas e Acreditação",
   "Departamento de Revisão Linguística",
   "Departamento de Apoio Técnico aos Órgãos Colegiais",

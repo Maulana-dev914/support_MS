@@ -7,7 +7,7 @@ import {
   getFaculty,
 } from "@/lib/mock/institution";
 
-export const INSTITUTIONAL_DOMAIN = "@unirovuma.ac.mz";
+export const INSTITUTIONAL_DOMAIN = "@tecservice.co.mz";
 
 export { faculties, departments, getFaculty, getDepartment, getDepartmentsByFaculty };
 
@@ -15,7 +15,7 @@ export const mockUsers: User[] = [
   {
     id: "u-emp-1",
     name: "Ana Manuel",
-    email: "ana.manuel@unirovuma.ac.mz",
+    email: "ana.manuel@tecservice.co.mz",
     password: "123456",
     role: "requester",
     departmentId: "dep-departamento-de-infraestrutura-tecnologica-e-assistencia-tecnica",
@@ -27,7 +27,7 @@ export const mockUsers: User[] = [
   {
     id: "u-mgr-1",
     name: "Carlos Nhaca",
-    email: "carlos.nhaca@unirovuma.ac.mz",
+    email: "carlos.nhaca@tecservice.co.mz",
     password: "123456",
     role: "manager",
     departmentId: "dep-departamento-de-gestao-de-pessoal",
@@ -39,7 +39,7 @@ export const mockUsers: User[] = [
   {
     id: "u-op-1",
     name: "Marta Sitoe",
-    email: "marta.sitoe@unirovuma.ac.mz",
+    email: "marta.sitoe@tecservice.co.mz",
     password: "123456",
     role: "operator",
     departmentId: "dep-departamento-de-infraestrutura-tecnologica-e-assistencia-tecnica",
@@ -51,7 +51,7 @@ export const mockUsers: User[] = [
   {
     id: "u-adm-1",
     name: "Rui Tembe",
-    email: "rui.tembe@unirovuma.ac.mz",
+    email: "rui.tembe@tecservice.co.mz",
     password: "123456",
     role: "admin",
     departmentId: "dep-departamento-de-processamento-e-gestao-de-dados",

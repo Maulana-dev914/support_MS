@@ -226,8 +226,8 @@ export function ProfileCard({ required }: ProfileCardProps) {
 
       <div className="mt-6 flex justify-center opacity-70">
         <Image
-          src="/logo.png"
-          alt="Universidade Rovuma"
+          src="/tec-logo.png"
+          alt="Tec Service"
           width={222}
           height={225}
           className="size-16 object-contain"

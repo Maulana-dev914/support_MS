@@ -47,8 +47,8 @@ export function AppSidebar() {
         <Link href={nav[0]?.items[0]?.href ?? "/"} className="flex items-center gap-2">
           <div className="relative size-9 shrink-0">
             <Image
-              src="/logo.png"
-              alt="Universidade Rovuma"
+              src="/tec-logo.png"
+              alt="Tec Service"
               fill
               className="object-contain"
             />
@@ -56,7 +56,7 @@ export function AppSidebar() {
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
             <span className="truncate font-semibold">SGS APP</span>
             <span className="text-muted-foreground truncate text-xs">
-              UniRovuma
+              Tec Service
             </span>
           </div>
         </Link>

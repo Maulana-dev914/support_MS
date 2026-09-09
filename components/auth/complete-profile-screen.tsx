@@ -51,8 +51,8 @@ export function CompleteProfileScreen() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <Image
-                src="/logo.png"
-                alt="Universidade Rovuma"
+                src="/tec-logo.png"
+                alt="Tec Service"
                 width={222}
                 height={225}
                 className="mb-3 size-20 object-contain"
@@ -119,7 +119,7 @@ export function CompleteProfileScreen() {
             />
 
             <p className="text-muted-foreground text-xs">
-              E-mail institucional: <strong>{user.email}</strong>
+              E-mail Tec Service: <strong>{user.email}</strong>
             </p>
 
             {error && (

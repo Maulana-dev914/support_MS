@@ -33,8 +33,8 @@ export interface Login1Props {
 
 export function Login1({
   heading = "Bem-vindo ao SGS",
-  logoSrc = "/logo.png",
-  logoAlt = "Universidade Rovuma",
+  logoSrc = "/tec-logo.png",
+  logoAlt = "Tec Service",
   buttonText = "Entrar",
   signupText = "Não tem conta?",
   signupHref = "/register",
@@ -67,7 +67,7 @@ export function Login1({
               {heading}
             </h1>
             <p className="text-muted-foreground text-sm">
-              Sistema de Gestão de Suporte — UniRovuma
+              Sistema de Gestão de Suporte — Tec Service
             </p>
           </div>
 
@@ -81,7 +81,7 @@ export function Login1({
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="email" className="text-sm font-semibold">
-                  E-mail institucional
+                  E-mail Tec Service
                 </Label>
                 <InputWithIcon
                   id="email"

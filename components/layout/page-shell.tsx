@@ -13,7 +13,7 @@ export function PageShell({ children }: PageShellProps) {
             <CardTitle className="text-base">Em desenvolvimento</CardTitle>
             <CardDescription>
               Esta secção faz parte da plataforma centralizada de suporte técnico
-              institucional.
+              Tec Service.
             </CardDescription>
           </CardHeader>
           <CardContent className="text-muted-foreground text-sm">

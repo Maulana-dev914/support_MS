@@ -22,6 +22,7 @@ const withPWA = withPWAInit({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  allowedDevOrigins: ["*.e2b.app", "3000-inn9uc1v91y8awlr6rghp.e2b.app"],
 };
 
 export default withPWA(nextConfig);

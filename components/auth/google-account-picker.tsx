@@ -38,7 +38,7 @@ export function GoogleAccountPicker({
             Escolha a sua conta
           </DialogTitle>
           <DialogDescription>
-            Seleccione o e-mail institucional UniRovuma para continuar.
+            Seleccione o e-mail Tec Service para continuar.
           </DialogDescription>
         </DialogHeader>
         <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">

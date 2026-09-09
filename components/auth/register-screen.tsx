@@ -74,8 +74,8 @@ export function RegisterScreen() {
         <Card className="w-full max-w-md border-primary/20">
           <CardHeader className="items-center text-center">
             <Image
-              src="/logo.png"
-              alt="Universidade Rovuma"
+              src="/tec-logo.png"
+              alt="Tec Service"
               width={222}
               height={225}
               className="mx-auto mb-2 size-24 object-contain"
@@ -104,7 +104,7 @@ export function RegisterScreen() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="reg-email">E-mail institucional</Label>
+                  <Label htmlFor="reg-email">E-mail Tec Service</Label>
                   <InputWithIcon
                     id="reg-email"
                     type="email"

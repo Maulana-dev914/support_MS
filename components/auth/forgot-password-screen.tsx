@@ -63,8 +63,8 @@ export function ForgotPasswordScreen() {
       <Card className="w-full max-w-md border-primary/20">
         <CardHeader className="items-center text-center">
           <Image
-            src="/logo.png"
-            alt="Universidade Rovuma"
+            src="/tec-logo.png"
+            alt="Tec Service"
             width={222}
             height={225}
             className="mx-auto mb-2 size-24 object-contain"
@@ -82,7 +82,7 @@ export function ForgotPasswordScreen() {
           {step === "email" ? (
             <form onSubmit={handleRequest} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="fp-email">E-mail institucional</Label>
+                <Label htmlFor="fp-email">E-mail Tec Service</Label>
                 <InputWithIcon
                   id="fp-email"
                   type="email"
