@@ -6,14 +6,14 @@ import { Providers } from "@/components/providers/providers";
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "SGS APP — Tec Service",
+  title: "Tec Service — Gestão de Suporte",
   description:
     "Plataforma centralizada para gestão de suporte técnico — Tec Service",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "SGS APP",
+    title: "Tec Service",
   },
   icons: {
     icon: [{ url: "/tec-icon-192.png", sizes: "192x192", type: "image/png" }],

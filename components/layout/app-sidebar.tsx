@@ -54,9 +54,9 @@ export function AppSidebar() {
             />
           </div>
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-            <span className="truncate font-semibold">SGS APP</span>
+            <span className="truncate font-semibold">Tec Service</span>
             <span className="text-muted-foreground truncate text-xs">
-              Tec Service
+              Gestão de Suporte
             </span>
           </div>
         </Link>

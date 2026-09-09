@@ -87,7 +87,7 @@ export function SettingsPage({ settingsBackHref }: SettingsPageProps) {
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="text-base">Instalar no telemóvel (PWA)</CardTitle>
-          <CardDescription>Adicione o SGS ao ecrã principal</CardDescription>
+          <CardDescription>Adicione o Tec Service ao ecrã principal</CardDescription>
         </CardHeader>
         <CardContent>
           <PwaStatus />

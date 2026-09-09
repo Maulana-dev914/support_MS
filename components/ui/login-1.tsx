@@ -32,7 +32,7 @@ export interface Login1Props {
 }
 
 export function Login1({
-  heading = "Bem-vindo ao SGS",
+  heading = "Bem-vindo ao Tec Service",
   logoSrc = "/tec-logo.png",
   logoAlt = "Tec Service",
   buttonText = "Entrar",
@@ -52,18 +52,18 @@ export function Login1({
 }: Login1Props) {
   return (
     <section className="bg-muted/30 min-h-screen dark:bg-background">
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="bg-card flex w-full max-w-[400px] flex-col items-center gap-6 rounded-2xl border px-8 py-10 shadow-sm">
+      <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
+        <div className="bg-card flex w-full max-w-[420px] flex-col items-center gap-5 sm:gap-6 rounded-2xl border px-5 py-8 sm:px-8 sm:py-10 shadow-sm">
           <div className="flex flex-col items-center gap-3 text-center">
             <Image
               src={logoSrc}
               alt={logoAlt}
               width={222}
               height={225}
-              className="size-28 object-contain"
+              className="size-20 sm:size-28 object-contain"
               priority
             />
-            <h1 className="text-foreground text-2xl font-bold tracking-tight">
+            <h1 className="text-foreground text-xl sm:text-2xl font-bold tracking-tight">
               {heading}
             </h1>
             <p className="text-muted-foreground text-sm">

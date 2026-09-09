@@ -25,16 +25,16 @@ function getPageTitle(pathname: string, role: string) {
       }
     }
   }
-  return "SGS";
+  return "Tec Service";
 }
 
 export function AppHeader() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const title = user ? getPageTitle(pathname, user.role) : "SGS";
+  const title = user ? getPageTitle(pathname, user.role) : "Tec Service";
 
   return (
-    <header className="bg-background sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
+    <header className="bg-background/80 backdrop-blur-md sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
       <SidebarTrigger className="-ml-1">
         <Menu className="size-5 lg:hidden" />
       </SidebarTrigger>

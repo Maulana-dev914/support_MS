@@ -83,7 +83,7 @@ export function GoogleAccountPicker({
           })}
         </ul>
         <p className="text-muted-foreground text-center text-xs">
-          Contas registadas no sistema SGS
+          Contas registadas no sistema Tec Service
         </p>
       </DialogContent>
     </Dialog>

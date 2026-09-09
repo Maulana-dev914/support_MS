@@ -1,6 +1,6 @@
 {
-  "name": "SGS APP — Tec Service",
-  "short_name": "SGS",
+  "name": "Tec Service — Gestão de Suporte",
+  "short_name": "Tec Service",
   "start_url": "/login",
   "display": "standalone",
   "background_color": "#E3F2FD",
