@@ -1,5 +1,3 @@
 import { PageShell } from "@/components/layout/page-shell";
-
-export default function Page() {
-  return <PageShell />;
-}
+import { OperatorTicketsPanel } from "@/components/tickets/operator-tickets-panel";
+export default function OperatorTicketsPage(){return <PageShell><OperatorTicketsPanel view="assigned"/></PageShell>;}
