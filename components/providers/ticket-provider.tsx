@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
-import { apiRequest, isApiModeEnabled } from "@/lib/api/client";
+import { apiRequest } from "@/lib/api/client";
 import { addTicket, addTicketActivity, loadTicketActivities, loadTickets, updateTicket as updateDemoTicket } from "@/lib/mock/tickets";
 import type { Ticket, TicketActivity, TicketActivityType } from "@/lib/types";
 
