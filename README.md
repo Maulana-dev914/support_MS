@@ -46,6 +46,10 @@ Ver:
 - [Arquitectura do backend e modelo de dados](docs/ARQUITECTURA-BACKEND-MODELO-DADOS.md)
 - [Plano de execução e estado](docs/PLANO-EXECUCAO-ESTADO.md)
 
+## Integração contínua
+
+O GitHub Actions executa verificação TypeScript (`npx tsc --noEmit`) e build estático (`npm run build`) em pull requests e actualizações da branch principal.
+
 ## Desenvolvimento local
 
 Requisitos: Node.js 22 e npm.
