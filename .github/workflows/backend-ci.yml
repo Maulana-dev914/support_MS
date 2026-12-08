@@ -58,6 +58,10 @@ jobs:
         run: |
           npm audit --json > audit-report.json || true
           node -e 'const a=require("./audit-report.json"); const v=Object.entries(a.vulnerabilities||{}).map(([name,x])=>({name,severity:x.severity,range:x.range,fixAvailable:x.fixAvailable})); console.log(JSON.stringify(v,null,2)); console.log("Totals:", JSON.stringify(a.metadata?.vulnerabilities||{}));'
+      - name: Block high or critical production advisories
+        run: |
+          npm audit --omit=dev --audit-level=high --json > production-audit-report.json
+          node -e 'const a=require("./production-audit-report.json"); console.log("Production dependency audit:", JSON.stringify(a.metadata?.vulnerabilities||{}));'
       - name: Type-check
         run: npm run typecheck
       - name: Run unit tests
