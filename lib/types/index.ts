@@ -40,6 +40,19 @@ export interface User {
   maxActiveTickets?: number;
 }
 
+export type TicketActivityType = "created" | "comment" | "diagnosis" | "intervention" | "status" | "assignment" | "priority" | "resolution_confirmed" | "reopened";
+
+export interface TicketActivity {
+  id: string;
+  ticketId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: UserRole;
+  type: TicketActivityType;
+  content: string;
+  createdAt: string;
+}
+
 export interface Ticket {
   id: string;
   title: string;
@@ -66,6 +79,7 @@ export interface Ticket {
   firstResponseAt?: string;
   resolvedAt?: string;
   resolutionConfirmedAt?: string;
+  reopenedAt?: string;
 }
 
 export interface PendingRegistration {

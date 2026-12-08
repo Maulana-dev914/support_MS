@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ticket } from "lucide-react";
+import { Ticket, ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { useAuth } from "@/components/providers/auth-provider";
 import { loadTickets } from "@/lib/mock/tickets";
 import { getDepartment, getFaculty } from "@/lib/mock/data";

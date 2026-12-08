@@ -44,7 +44,7 @@ const requesterNav: NavGroup[] = [
       { title: "Painel", href: "/requester", icon: LayoutDashboard },
       { title: "Meus Chamados", href: "/requester/tickets", icon: Ticket },
       { title: "Novo Chamado", href: "/requester/new-ticket", icon: PlusCircle },
-      { title: "Meus Ativos", href: "/requester/assets", icon: Monitor },
+      { title: "Equipamentos declarados", href: "/requester/assets", icon: Monitor },
       { title: "Histórico", href: "/requester/history", icon: History },
     ],
   },

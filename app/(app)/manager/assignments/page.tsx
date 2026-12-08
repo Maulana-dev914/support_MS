@@ -1,10 +1,6 @@
 import { PageShell } from "@/components/layout/page-shell";
-import { ManagerTicketsPanel } from "@/components/tickets/manager-tickets-panel";
+import { ManagerAssignmentsPanel } from "@/components/manager/manager-assignments-panel";
 
 export default function ManagerAssignmentsPage() {
-  return (
-    <PageShell>
-      <ManagerTicketsPanel />
-    </PageShell>
-  );
+  return <PageShell><ManagerAssignmentsPanel /></PageShell>;
 }

@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useMemo, useState } from "react";
 import { ClipboardList, Search, Save, UserRound, Wrench } from "lucide-react";
-import { loadTickets, updateTicket } from "@/lib/mock/tickets";
+import { addTicketActivity, loadTickets, updateTicket } from "@/lib/mock/tickets";
 import { getDepartment } from "@/lib/mock/data";
 import { useAuth } from "@/components/providers/auth-provider";
 import type { Ticket, TicketPriority, TicketStatus } from "@/lib/types";
@@ -29,7 +30,6 @@ const statuses: { value: TicketStatus; label: string }[] = [
   { value: "pendente", label: "Pendente" },
   { value: "em_progresso", label: "Em resolução" },
   { value: "resolvido", label: "Resolvido" },
-  { value: "fechado", label: "Encerrado" },
 ];
 
 const statusLabels: Record<TicketStatus, string> = {
@@ -54,7 +54,7 @@ const textAreaClass =
   "min-h-20 w-full rounded-lg border border-slate-200 bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-slate-700";
 
 export function ManagerTicketsPanel() {
-  const { users } = useAuth();
+  const { users, user } = useAuth();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [drafts, setDrafts] = useState<Record<string, TicketDraft>>({});
   const [search, setSearch] = useState("");
@@ -93,6 +93,14 @@ export function ManagerTicketsPanel() {
       setMsg("Defina a prioridade antes de guardar a actualização.");
       return;
     }
+    if (draft.status === "resolvido" && !draft.intervention.trim()) {
+      setMsg("Registe a intervenção/solução antes de marcar a ocorrência como resolvida.");
+      return;
+    }
+    if (ticket.status === "fechado") {
+      setMsg("Ocorrências encerradas não podem ser alteradas pela triagem. O solicitante pode reabri-las.");
+      return;
+    }
     updateTicket(ticket.id, {
       priority: draft.priority,
       status: draft.status,
@@ -100,11 +108,19 @@ export function ManagerTicketsPanel() {
       diagnosis: draft.diagnosis.trim() || undefined,
       intervention: draft.intervention.trim() || undefined,
     });
+    const actorId = user?.id ?? "manager";
+    const actorName = user?.name ?? "Gestor de TI";
+    if (draft.priority !== ticket.priority) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"priority",content:"Prioridade definida como "+priorityLabels[draft.priority as TicketPriority]+"."});
+    if (draft.status !== ticket.status) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"status",content:"Estado alterado para "+statusLabels[draft.status]+"."});
+    if (draft.assignedToUserId !== (ticket.assignedToUserId ?? "")) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"assignment",content:draft.assignedToUserId ? "Ocorrência atribuída a um técnico." : "Atribuição removida."});
+    if (draft.diagnosis.trim() && draft.diagnosis.trim() !== (ticket.diagnosis ?? "")) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"diagnosis",content:draft.diagnosis.trim()});
+    if (draft.intervention.trim() && draft.intervention.trim() !== (ticket.intervention ?? "")) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"intervention",content:draft.intervention.trim()});
     setTickets(loadTickets());
     setMsg(`Ocorrência ${ticket.id} actualizada com sucesso.`);
   }
 
   const visibleTickets = tickets.filter((ticket) => {
+    if (ticket.status === "fechado") return false;
     const query = search.trim().toLowerCase();
     const matchesSearch =
       !query ||
@@ -209,6 +225,7 @@ export function ManagerTicketsPanel() {
                     )}
                   </div>
                   <h4 className="mt-2 font-semibold">{ticket.title}</h4>
+                  <Link href={`/tickets/details?id=${encodeURIComponent(ticket.id)}`} className="mt-1 inline-flex text-xs font-medium text-primary hover:underline">Abrir detalhes e histórico →</Link>
                   <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{ticket.description}</p>
                   <p className="mt-2 text-xs text-muted-foreground">
                     {ticket.category ?? "Sem categoria"} · {department?.name ?? "Departamento não identificado"}

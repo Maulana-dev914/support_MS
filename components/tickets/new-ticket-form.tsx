@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Info, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DismissibleAlert } from "@/components/ui/dismissible-alert";
 import { useAuth } from "@/components/providers/auth-provider";
-import { addTicket } from "@/lib/mock/tickets";
+import { addTicket, addTicketActivity } from "@/lib/mock/tickets";
 import { departments } from "@/lib/mock/data";
 import type { Ticket } from "@/lib/types";
 
@@ -43,6 +43,8 @@ export function NewTicketForm() {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
   const [departmentId, setDepartmentId] = useState(user?.departmentId ?? "");
+  const [departmentOptions, setDepartmentOptions] = useState(departments);
+  const [sectorOptions, setSectorOptions] = useState<{ id: string; name: string; departmentId: string }[]>([]);
   const [sectorName, setSectorName] = useState(user?.sectorName ?? "");
   const [equipmentType, setEquipmentType] = useState("");
   const [equipmentBrand, setEquipmentBrand] = useState("");
@@ -52,9 +54,20 @@ export function NewTicketForm() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    try {
+      const storedDepartments = localStorage.getItem("support-ms-departments");
+      const storedSectors = localStorage.getItem("support-ms-sectors");
+      if (storedDepartments) setDepartmentOptions(JSON.parse(storedDepartments));
+      if (storedSectors) setSectorOptions(JSON.parse(storedSectors));
+    } catch {
+      // Mantém as opções iniciais da demonstração.
+    }
+  }, []);
+
   const selectedDepartment = useMemo(
-    () => departments.find((department) => department.id === departmentId),
-    [departmentId],
+    () => departmentOptions.find((department) => department.id === departmentId),
+    [departmentOptions, departmentId],
   );
 
   function handleSubmit(e: React.FormEvent) {
@@ -85,6 +98,7 @@ export function NewTicketForm() {
     };
 
     addTicket(ticket);
+    addTicketActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "created", content: "Ocorrência registada pelo solicitante." });
     setSuccess(true);
     setError("");
     setTitle("");
@@ -138,14 +152,17 @@ export function NewTicketForm() {
             <Label htmlFor="ticket-department">Departamento *</Label>
             <select id="ticket-department" className={fieldClass} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required>
               <option value="">Seleccione o departamento</option>
-              {departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              {departmentOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="ticket-sector">Sector / secção</Label>
-            <Input id="ticket-sector" value={sectorName} onChange={(e) => setSectorName(e.target.value)} placeholder="Ex.: Secretaria, Contabilidade" />
+            <input id="ticket-sector" list="ticket-sector-options" className={fieldClass} value={sectorName} onChange={(e) => setSectorName(e.target.value)} placeholder="Seleccione ou indique o sector" />
+            <datalist id="ticket-sector-options">
+              {sectorOptions.filter((item) => item.departmentId === departmentId).map((item) => <option key={item.id} value={item.name} />)}
+            </datalist>
           </div>
           <div className="space-y-2">
             <Label htmlFor="ticket-location">Localização *</Label>

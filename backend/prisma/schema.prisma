@@ -1,0 +1,356 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  requester
+  operator
+  manager
+  admin
+}
+
+enum AccountStatus {
+  active
+  suspended
+  pending
+}
+
+enum OperatorAvailability {
+  available
+  busy
+  unavailable
+}
+
+enum TicketPriority {
+  baixa
+  media
+  alta
+  urgente
+}
+
+enum TicketStatus {
+  aberto
+  pendente
+  em_progresso
+  resolvido
+  fechado
+}
+
+enum TicketActivityType {
+  created
+  comment
+  diagnosis
+  intervention
+  status
+  assignment
+  priority
+  resolution_confirmed
+  reopened
+  information_requested
+}
+
+enum KnowledgeStatus {
+  draft
+  published
+  archived
+}
+
+model User {
+  id                String          @id @default(uuid()) @db.Uuid
+  name              String
+  email             String          @unique
+  passwordHash      String          @map("password_hash")
+  role              UserRole        @default(requester)
+  accountStatus     AccountStatus   @default(pending) @map("account_status")
+  departmentId      String?         @db.Uuid @map("department_id")
+  sectorId          String?         @db.Uuid @map("sector_id")
+  phone             String?
+  jobTitle          String?         @map("job_title")
+  lastLoginAt       DateTime?       @map("last_login_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+  department        Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  sector            Sector?         @relation(fields: [sectorId], references: [id], onDelete: SetNull)
+  operatorProfile   OperatorProfile?
+  requesterTickets  Ticket[]        @relation("TicketRequester")
+  assignedTickets   Ticket[]        @relation("TicketAssignee")
+  activities        TicketActivity[]
+  attachments       Attachment[]
+  knowledgeArticles KnowledgeArticle[]
+  auditLogs         AuditLog[]
+  sessions          Session[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@index([role, accountStatus])
+  @@map("users")
+}
+
+model OrganizationalUnit {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  acronym     String
+  active      Boolean      @default(true)
+  departments Department[]
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  @@unique([name])
+  @@map("organizational_units")
+}
+
+model Department {
+  id                   String             @id @default(uuid()) @db.Uuid
+  name                 String
+  organizationalUnitId String             @db.Uuid @map("organizational_unit_id")
+  active               Boolean            @default(true)
+  organizationalUnit   OrganizationalUnit @relation(fields: [organizationalUnitId], references: [id], onDelete: Restrict)
+  sectors              Sector[]
+  users                User[]
+  tickets              Ticket[]
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+
+  @@unique([organizationalUnitId, name])
+  @@map("departments")
+}
+
+model Sector {
+  id           String       @id @default(uuid()) @db.Uuid
+  name         String
+  departmentId String       @db.Uuid @map("department_id")
+  active       Boolean      @default(true)
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  users        User[]
+  tickets      Ticket[]
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@unique([departmentId, name])
+  @@map("sectors")
+}
+
+model OperatorProfile {
+  userId           String               @id @db.Uuid @map("user_id")
+  availability     OperatorAvailability @default(available)
+  maxActiveTickets Int                  @default(10) @map("max_active_tickets")
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialties      OperatorSpecialty[]
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+
+  @@map("operator_profiles")
+}
+
+model OperatorSpecialty {
+  id       String          @id @default(uuid()) @db.Uuid
+  userId   String          @db.Uuid @map("user_id")
+  specialty String
+  profile  OperatorProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@unique([userId, specialty])
+  @@map("operator_specialties")
+}
+
+model Ticket {
+  id                  String          @id @default(uuid()) @db.Uuid
+  ticketNumber        String          @unique @map("ticket_number")
+  title               String
+  description         String
+  category            String?
+  status              TicketStatus    @default(aberto)
+  priority            TicketPriority?
+  requesterId         String          @db.Uuid @map("requester_id")
+  assignedOperatorId  String?         @db.Uuid @map("assigned_operator_id")
+  departmentId        String          @db.Uuid @map("department_id")
+  sectorId            String?         @db.Uuid @map("sector_id")
+  equipmentType       String?         @map("equipment_type")
+  equipmentBrand      String?         @map("equipment_brand")
+  equipmentModel      String?         @map("equipment_model")
+  equipmentIdentifier String?         @map("equipment_identifier")
+  location            String?
+  firstResponseAt     DateTime?       @map("first_response_at")
+  resolvedAt          DateTime?       @map("resolved_at")
+  closedAt            DateTime?       @map("closed_at")
+  reopenedAt          DateTime?       @map("reopened_at")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+  requester           User            @relation("TicketRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  assignedOperator    User?           @relation("TicketAssignee", fields: [assignedOperatorId], references: [id], onDelete: SetNull)
+  department          Department      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  sector              Sector?         @relation(fields: [sectorId], references: [id], onDelete: SetNull)
+  activities          TicketActivity[]
+  attachments         Attachment[]
+  sla                 TicketSla?
+
+  @@index([requesterId, createdAt])
+  @@index([assignedOperatorId, status])
+  @@index([departmentId, createdAt])
+  @@index([status, priority])
+  @@map("tickets")
+}
+
+model TicketActivity {
+  id        String             @id @default(uuid()) @db.Uuid
+  ticketId  String             @db.Uuid @map("ticket_id")
+  authorId  String             @db.Uuid @map("author_id")
+  type      TicketActivityType
+  content   String
+  createdAt DateTime           @default(now()) @map("created_at")
+  ticket    Ticket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  attachments Attachment[]
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_activities")
+}
+
+model SlaPolicy {
+  id                   String         @id @default(uuid()) @db.Uuid
+  priority             TicketPriority @unique
+  responseTargetMinutes Int           @map("response_target_minutes")
+  resolutionTargetMinutes Int         @map("resolution_target_minutes")
+  businessCalendarId   String?        @db.Uuid @map("business_calendar_id")
+  active               Boolean        @default(true)
+  businessCalendar     BusinessCalendar? @relation(fields: [businessCalendarId], references: [id], onDelete: SetNull)
+  tickets              TicketSla[]
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+
+  @@map("sla_policies")
+}
+
+model BusinessCalendar {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String
+  timezone    String
+  active      Boolean        @default(true)
+  hours       BusinessHour[]
+  holidays    Holiday[]
+  policies    SlaPolicy[]
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  @@map("business_calendars")
+}
+
+model BusinessHour {
+  id         String           @id @default(uuid()) @db.Uuid
+  calendarId String           @db.Uuid @map("calendar_id")
+  weekday    Int
+  startTime  String           @map("start_time")
+  endTime    String           @map("end_time")
+  active     Boolean          @default(true)
+  calendar   BusinessCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  @@unique([calendarId, weekday])
+  @@map("business_hours")
+}
+
+model Holiday {
+  id         String           @id @default(uuid()) @db.Uuid
+  calendarId String           @db.Uuid @map("calendar_id")
+  date       DateTime         @db.Date
+  name       String
+  calendar   BusinessCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  @@unique([calendarId, date])
+  @@map("holidays")
+}
+
+model TicketSla {
+  id                       String     @id @default(uuid()) @db.Uuid
+  ticketId                 String     @unique @db.Uuid @map("ticket_id")
+  policyId                 String     @db.Uuid @map("policy_id")
+  responseDueAt            DateTime   @map("response_due_at")
+  resolutionDueAt          DateTime   @map("resolution_due_at")
+  responseMetAt             DateTime?  @map("response_met_at")
+  resolutionMetAt           DateTime?  @map("resolution_met_at")
+  pausedAt                 DateTime?  @map("paused_at")
+  accumulatedPauseMinutes  Int        @default(0) @map("accumulated_pause_minutes")
+  ticket                   Ticket     @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  policy                   SlaPolicy  @relation(fields: [policyId], references: [id], onDelete: Restrict)
+
+  @@map("ticket_sla")
+}
+
+model KnowledgeArticle {
+  id          String          @id @default(uuid()) @db.Uuid
+  title       String
+  summary     String
+  body        String
+  category    String
+  status      KnowledgeStatus @default(draft)
+  authorId    String          @db.Uuid @map("author_id")
+  publishedAt DateTime?       @map("published_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  author      User            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([status, category])
+  @@map("knowledge_articles")
+}
+
+model Attachment {
+  id           String         @id @default(uuid()) @db.Uuid
+  ticketId     String         @db.Uuid @map("ticket_id")
+  activityId   String?        @db.Uuid @map("activity_id")
+  uploaderId   String         @db.Uuid @map("uploader_id")
+  objectKey    String         @unique @map("object_key")
+  originalName String         @map("original_name")
+  mimeType     String         @map("mime_type")
+  sizeBytes    BigInt         @map("size_bytes")
+  checksum     String?
+  createdAt    DateTime       @default(now()) @map("created_at")
+  ticket       Ticket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  activity     TicketActivity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  uploader     User           @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@map("attachments")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid @map("actor_id")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  beforeData Json?    @map("before_data")
+  afterData  Json?    @map("after_data")
+  createdAt  DateTime @default(now()) @map("created_at")
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+}
