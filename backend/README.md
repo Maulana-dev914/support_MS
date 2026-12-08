@@ -95,6 +95,10 @@ As respostas de login e refresh incluem access token (10 minutos) e refresh toke
 - Registos de auditoria para criação, comentários, alterações de estado, prioridade, atribuição, confirmação e reabertura.
 - Capacidade de técnico verificada dentro de transacção Serializable.
 
+## Auditoria de dependências
+
+A auditoria integral do backend ainda reporta vulnerabilidades em dependências de desenvolvimento (incluindo a cadeia Prisma/Jest/Nest CLI). Não foi aplicada uma actualização major forçada do Prisma: requer migração técnica e testes próprios. A auditoria de dependências de produção é executada separadamente no CI e bloqueia advisories altos/críticos.
+
 ## Limitações e bloqueios para produção
 
 1. Não existe migração Prisma aplicada nem instância PostgreSQL ligada.
