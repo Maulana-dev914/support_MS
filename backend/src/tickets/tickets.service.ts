@@ -41,7 +41,7 @@ export class TicketsService {
         data: {
           ticketNumber, title: dto.title.trim(), description: dto.description.trim(),
           category: dto.category?.trim(), requesterId: user.id, departmentId: dto.departmentId, priority: TicketPriority.media,
-          sectorId: dto.sectorId, equipmentType: dto.equipmentType?.trim(),
+          sectorId: dto.sectorId, sectorName: dto.sectorName?.trim(), equipmentType: dto.equipmentType?.trim(),
           equipmentBrand: dto.equipmentBrand?.trim(), equipmentModel: dto.equipmentModel?.trim(),
           equipmentIdentifier: dto.equipmentIdentifier?.trim(), location: dto.location?.trim(),
         },
@@ -68,7 +68,7 @@ export class TicketsService {
       where, orderBy: { createdAt: "desc" }, take: 100,
       select: {
         id: true, ticketNumber: true, title: true, description: true, category: true, status: true,
-        priority: true, location: true, equipmentType: true, equipmentBrand: true,
+        priority: true, location: true, sectorName: true, equipmentType: true, equipmentBrand: true,
         equipmentModel: true, equipmentIdentifier: true, diagnosis: true, intervention: true,
         firstResponseAt: true, resolvedAt: true, closedAt: true, reopenedAt: true,
         createdAt: true, updatedAt: true,
