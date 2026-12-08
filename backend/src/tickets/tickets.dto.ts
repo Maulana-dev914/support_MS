@@ -12,14 +12,20 @@ export class CreateTicketDto {
   @IsOptional() @IsString() @MaxLength(160) equipmentIdentifier?: string;
   @IsOptional() @IsString() @MaxLength(240) location?: string;
 }
-export class CreateDiagnosisDto {\n  @IsString() @MinLength(1) @MaxLength(5000) content!: string;\n}\nexport class CreateActivityDto {
+export class CreateDiagnosisDto {
+  @IsString() @MinLength(1) @MaxLength(5000) content!: string;
+}
+export class CreateActivityDto {
   @IsString() @MinLength(1) @MaxLength(5000) content!: string;
 }
 export class UpdateTicketStatusDto {
   @IsEnum(TicketStatus) status!: TicketStatus;
   @IsOptional() @IsString() @MaxLength(5000) intervention?: string;
 }
-export class UpdatePriorityDto {\n  @IsEnum(TicketPriority) priority!: TicketPriority;\n}\nexport class AssignTicketDto {
+export class UpdatePriorityDto {
+  @IsEnum(TicketPriority) priority!: TicketPriority;
+}
+export class AssignTicketDto {
   @IsUUID() operatorId!: string;
 }
 export class ListTicketsQueryDto {
