@@ -67,8 +67,11 @@ export class TicketsService {
     return this.prisma.ticket.findMany({
       where, orderBy: { createdAt: "desc" }, take: 100,
       select: {
-        id: true, ticketNumber: true, title: true, category: true, status: true,
-        priority: true, location: true, createdAt: true, updatedAt: true,
+        id: true, ticketNumber: true, title: true, description: true, category: true, status: true,
+        priority: true, location: true, equipmentType: true, equipmentBrand: true,
+        equipmentModel: true, equipmentIdentifier: true, diagnosis: true, intervention: true,
+        firstResponseAt: true, resolvedAt: true, closedAt: true, reopenedAt: true,
+        createdAt: true, updatedAt: true,
         requester: { select: { id: true, name: true } },
         assignedOperator: { select: { id: true, name: true } },
         department: { select: { id: true, name: true } }, sector: { select: { id: true, name: true } },
@@ -91,10 +94,12 @@ export class TicketsService {
 
   async addDiagnosis(user: AuthenticatedUser, id: string, content: string) {
     await this.ensureAccess(user, id);
-    return this.prisma.$transaction([
-      this.prisma.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.diagnosis, content: content.trim() } }),
-      this.prisma.auditLog.create({ data: { actorId: user.id, action: "ticket.diagnosis_added", entityType: "ticket", entityId: id } }),
-    ]);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.ticket.update({ where: { id }, data: { diagnosis: content.trim() } });
+      await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.diagnosis, content: content.trim() } });
+      await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.diagnosis_added", entityType: "ticket", entityId: id } });
+      return updated;
+    });
   }
 
   async updateStatus(user: AuthenticatedUser, id: string, dto: UpdateTicketStatusDto) {
@@ -123,6 +128,7 @@ export class TicketsService {
       const updated = await tx.ticket.update({
         where: { id }, data: {
           status: dto.status,
+          ...(dto.intervention?.trim() ? { intervention: dto.intervention.trim() } : {}),
           ...(dto.status === TicketStatus.resolvido ? { resolvedAt: now } : { resolvedAt: null }),
           ...((dto.status === TicketStatus.em_progresso || dto.status === TicketStatus.resolvido) && !ticket.firstResponseAt ? { firstResponseAt: now } : {}),
         },
