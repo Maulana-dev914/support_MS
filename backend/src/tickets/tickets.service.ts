@@ -5,11 +5,12 @@ import { Prisma, TicketActivityType, TicketPriority, TicketStatus, UserRole } fr
 import { randomBytes } from "node:crypto";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { PrismaService } from "../prisma/prisma.service";
+import { SlaService } from "../sla/sla.service";
 import { AssignTicketDto, CreateActivityDto, CreateTicketDto, ListTicketsQueryDto, UpdateTicketStatusDto } from "./tickets.dto";
 
 @Injectable()
 export class TicketsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly sla: SlaService) {}
 
   private async ensureAccess(user: AuthenticatedUser, ticketId: string) {
     const ticket = await this.prisma.ticket.findUnique({
@@ -39,7 +40,7 @@ export class TicketsService {
       const ticket = await tx.ticket.create({
         data: {
           ticketNumber, title: dto.title.trim(), description: dto.description.trim(),
-          category: dto.category?.trim(), requesterId: user.id, departmentId: dto.departmentId,
+          category: dto.category?.trim(), requesterId: user.id, departmentId: dto.departmentId, priority: TicketPriority.media,
           sectorId: dto.sectorId, equipmentType: dto.equipmentType?.trim(),
           equipmentBrand: dto.equipmentBrand?.trim(), equipmentModel: dto.equipmentModel?.trim(),
           equipmentIdentifier: dto.equipmentIdentifier?.trim(), location: dto.location?.trim(),
@@ -118,7 +119,7 @@ export class TicketsService {
           ...(dto.status === TicketStatus.em_progresso && !ticket.firstResponseAt ? { firstResponseAt: new Date() } : {}),
         },
       });
-      await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.status, content: "Estado alterado para " + dto.status + "." } });
+      if (dto.status === TicketStatus.em_progresso && !ticket.firstResponseAt) {\n        await tx.ticketSla.updateMany({ where: { ticketId: id, responseMetAt: null }, data: { responseMetAt: new Date() } });\n      }\n      if (dto.status === TicketStatus.resolvido) {\n        await tx.ticketSla.updateMany({ where: { ticketId: id }, data: { resolutionMetAt: new Date() } });\n      }\n      await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.status, content: "Estado alterado para " + dto.status + "." } });
       await tx.auditLog.create({
         data: { actorId: user.id, action: "ticket.status_changed", entityType: "ticket", entityId: id, beforeData: { status: ticket.status }, afterData: { status: updated.status } },
       });
@@ -130,7 +131,7 @@ export class TicketsService {
     return this.prisma.$transaction(async (tx) => {
       const ticket = await tx.ticket.findUnique({ where: { id } });
       if (!ticket) throw new NotFoundException("Ticket não encontrado.");
-      const updated = await tx.ticket.update({ where: { id }, data: { priority } });
+      const updated = await tx.ticket.update({ where: { id }, data: { priority } });\n      await this.sla.attachPolicy(tx, id, priority, ticket.createdAt);
       await tx.ticketActivity.create({
         data: { ticketId: id, authorId: actor.id, type: TicketActivityType.priority, content: "Prioridade alterada para " + priority + "." },
       });
@@ -208,7 +209,7 @@ export class TicketsService {
     if (ticket.requesterId !== user.id) throw new ForbiddenException();
     if (ticket.status !== TicketStatus.fechado) throw new BadRequestException("Apenas tickets encerrados podem ser reabertos.");
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.ticket.update({ where: { id }, data: { status: TicketStatus.aberto, resolvedAt: null, closedAt: null, reopenedAt: new Date() } });
+      const updated = await tx.ticket.update({ where: { id }, data: { status: TicketStatus.aberto, resolvedAt: null, closedAt: null, reopenedAt: new Date() } });\n      await tx.ticketSla.updateMany({ where: { ticketId: id }, data: { resolutionMetAt: null } });
       await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.reopened, content: "Solicitante reabriu o ticket." } });
       await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.reopened", entityType: "ticket", entityId: id } });
       return updated;
