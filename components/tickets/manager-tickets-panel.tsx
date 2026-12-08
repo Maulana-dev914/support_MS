@@ -7,7 +7,7 @@ import { useTickets } from "@/components/providers/ticket-provider";
 import { apiRequest } from "@/lib/api/client";
 import { getDepartment } from "@/lib/mock/data";
 import { useAuth } from "@/components/providers/auth-provider";
-import type { Ticket, TicketPriority, TicketStatus } from "@/lib/types";
+import type { Ticket, TicketPriority, TicketStatus, User } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { DismissibleAlert } from "@/components/ui/dismissible-alert";
 
