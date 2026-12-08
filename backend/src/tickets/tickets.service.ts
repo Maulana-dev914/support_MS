@@ -74,7 +74,8 @@ export class TicketsService {
         createdAt: true, updatedAt: true,
         requester: { select: { id: true, name: true } },
         assignedOperator: { select: { id: true, name: true } },
-        department: { select: { id: true, name: true } }, sector: { select: { id: true, name: true } },
+        department: { select: { id: true, name: true, organizationalUnit: { select: { id: true, name: true, acronym: true } } } },
+        sector: { select: { id: true, name: true } },
       },
     });
   }
