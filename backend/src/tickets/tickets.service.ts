@@ -65,6 +65,47 @@ export class TicketsService {
     }
   }
 
+  private async notifyComment(ticketId: string, authorId: string, authorRole: UserRole, comment: string) {
+    try {
+      const ticket = await this.prisma.ticket.findUnique({
+        where: { id: ticketId },
+        include: {
+          requester: { select: { id: true, email: true, accountStatus: true } },
+          assignedOperator: { select: { id: true, email: true, accountStatus: true } },
+        },
+      });
+      if (!ticket) return;
+      const recipients = new Set<string>();
+      const add = (person?: { id: string; email: string; accountStatus: string } | null) => {
+        if (person?.id !== authorId && person?.email && person.accountStatus === "active") recipients.add(person.email);
+      };
+      if (authorRole === UserRole.requester) {
+        add(ticket.assignedOperator);
+        const managers = await this.prisma.user.findMany({
+          where: { role: { in: [UserRole.manager, UserRole.admin] }, accountStatus: "active" },
+          select: { id: true, email: true },
+        });
+        managers.forEach((manager) => { if (manager.id !== authorId) recipients.add(manager.email); });
+      } else {
+        add(ticket.requester);
+        if (authorRole === UserRole.manager || authorRole === UserRole.admin) add(ticket.assignedOperator);
+      }
+      const subject = `Support_MS · ${ticket.ticketNumber} · Novo comentário`;
+      const body = [
+        "Foi adicionado um comentário numa ocorrência do Support_MS.",
+        `Ocorrência: ${ticket.ticketNumber}`,
+        `Assunto: ${ticket.title}`,
+        "",
+        comment,
+        "",
+        "Entre no Support_MS para consultar o histórico completo.",
+      ].join("\n");
+      await Promise.all([...recipients].map((email) => this.mail.sendTicketNotification(email, subject, body)));
+    } catch {
+      // A falha de uma notificação não altera o comentário já registado.
+    }
+  }
+
   private async ensureAccess(user: AuthenticatedUser, ticketId: string) {
     const ticket = await this.prisma.ticket.findUnique({
       where: { id: ticketId },
@@ -139,13 +180,15 @@ export class TicketsService {
 
   async addActivity(user: AuthenticatedUser, id: string, dto: CreateActivityDto) {
     await this.ensureAccess(user, id);
-    return this.prisma.$transaction(async (tx) => {
-      const activity = await tx.ticketActivity.create({
+    const activity = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.ticketActivity.create({
         data: { ticketId: id, authorId: user.id, type: TicketActivityType.comment, content: dto.content.trim() },
       });
       await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.comment_added", entityType: "ticket", entityId: id } });
-      return activity;
+      return created;
     });
+    await this.notifyComment(id, user.id, user.role, dto.content.trim());
+    return activity;
   }
 
   async addDiagnosis(user: AuthenticatedUser, id: string, content: string) {
