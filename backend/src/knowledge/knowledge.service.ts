@@ -8,7 +8,7 @@ export class KnowledgeService {
   constructor(private readonly prisma: PrismaService) {}
   list(user: AuthenticatedUser) {
     return this.prisma.knowledgeArticle.findMany({
-      where: user.role === UserRole.admin || user.role === UserRole.manager ? {} : { status: KnowledgeStatus.published },
+      where: user.role === UserRole.admin || user.role === UserRole.manager ? {} : { OR: [{ status: KnowledgeStatus.published }, { authorId: user.id }] },
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
       select: { id: true, title: true, summary: true, category: true, status: true, authorId: true, publishedAt: true, createdAt: true, updatedAt: true },
       take: 200,
