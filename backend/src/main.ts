@@ -17,7 +17,7 @@ async function bootstrap() {
       if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
       return callback(new Error("Origin not allowed by CORS"), false);
     },
-    credentials: true,
+    credentials: false,
     methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
   });
@@ -31,7 +31,7 @@ async function bootstrap() {
     transformOptions: { enableImplicitConversion: true },
   }));
 
-  const port = Number(process.env.PORT ?? 4000);
+  const port = Number(process.env.PORT ?? 4000);\n  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT inválida.");
   await app.listen(port, "0.0.0.0");
 }
 void bootstrap();
