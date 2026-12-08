@@ -40,7 +40,7 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
       .then((rows) => setKnowledgeArticles(rows.map((row) => ({
         id: row.id, title: row.title, summary: row.summary, category: row.category,
         level: row.status === "published" ? "Publicado" : "Rascunho",
-        steps: row.body.split(/\\r?\\n+/).map((line) => line.replace(/^[-*•]\\s*/, "").trim()).filter(Boolean),
+        steps: row.body.split(/\r?\n+/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean),
       }))))
       .catch((cause) => setNotice(cause instanceof Error ? cause.message : "Não foi possível carregar a base de conhecimento."));
   }, [isApiMode, kind]);
