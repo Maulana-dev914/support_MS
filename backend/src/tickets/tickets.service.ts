@@ -6,11 +6,63 @@ import { randomBytes } from "node:crypto";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { PrismaService } from "../prisma/prisma.service";
 import { SlaService } from "../sla/sla.service";
+import { MailService } from "../mail/mail.service";
 import { AssignTicketDto, CreateActivityDto, CreateTicketDto, ListTicketsQueryDto, UpdateTicketStatusDto } from "./tickets.dto";
 
 @Injectable()
 export class TicketsService {
-  constructor(private readonly prisma: PrismaService, private readonly sla: SlaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly sla: SlaService, private readonly mail: MailService) {}
+
+  private async notifyTicket(ticketId: string, event: "created" | "assigned" | "resolved" | "closed" | "reopened", actorRole?: UserRole) {
+    try {
+      const ticket = await this.prisma.ticket.findUnique({
+        where: { id: ticketId },
+        include: {
+          requester: { select: { email: true, accountStatus: true } },
+          assignedOperator: { select: { email: true, accountStatus: true } },
+        },
+      });
+      if (!ticket) return;
+      const managers = event === "created" || event === "reopened"
+        ? await this.prisma.user.findMany({
+            where: { role: { in: [UserRole.manager, UserRole.admin] }, accountStatus: "active" },
+            select: { email: true },
+          })
+        : [];
+      const recipients = new Set<string>();
+      const add = (person?: { email: string; accountStatus: string } | null) => {
+        if (person?.email && person.accountStatus === "active") recipients.add(person.email);
+      };
+      if (event === "created") add(ticket.requester);
+      if (event === "assigned") { add(ticket.requester); add(ticket.assignedOperator); }
+      if (event === "resolved") add(ticket.requester);
+      if (event === "closed") add(ticket.assignedOperator);
+      if (event === "reopened") { add(ticket.requester); add(ticket.assignedOperator); }
+      managers.forEach((manager) => recipients.add(manager.email));
+      if (actorRole === UserRole.requester && event === "reopened") recipients.delete(ticket.requester.email);
+      if (!recipients.size) return;
+      const eventLabel = {
+        created: "Nova ocorrência registada",
+        assigned: "Ocorrência atribuída",
+        resolved: "Ocorrência marcada como resolvida",
+        closed: "Ocorrência encerrada pelo solicitante",
+        reopened: "Ocorrência reaberta",
+      }[event];
+      const subject = `Support_MS · ${ticket.ticketNumber} · ${eventLabel}`;
+      const body = [
+        "Foi registada uma actualização no Support_MS.",
+        `Ocorrência: ${ticket.ticketNumber}`,
+        `Assunto: ${ticket.title}`,
+        `Estado: ${ticket.status}`,
+        `Prioridade: ${ticket.priority}`,
+        "",
+        "Entre no Support_MS para consultar os detalhes.",
+      ].join("\n");
+      await Promise.all([...recipients].map((email) => this.mail.sendTicketNotification(email, subject, body)));
+    } catch {
+      // Notifications are best-effort and must never roll back a ticket operation.
+    }
+  }
 
   private async ensureAccess(user: AuthenticatedUser, ticketId: string) {
     const ticket = await this.prisma.ticket.findUnique({
