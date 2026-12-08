@@ -33,6 +33,10 @@ export class TicketsController {
   }
   @Patch(":id/priority") @Roles(UserRole.manager, UserRole.admin)
   updatePriority(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdatePriorityDto) { return this.tickets.updatePriority(user, id, dto.priority); }
+  @Delete(":id/assignment") @Roles(UserRole.manager, UserRole.admin)
+  unassign(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.tickets.unassign(user, id);
+  }
   @Patch(":id/assignment") @Roles(UserRole.manager, UserRole.admin)
   assign(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: AssignTicketDto) {
     return this.tickets.assign(user, id, dto.operatorId);
