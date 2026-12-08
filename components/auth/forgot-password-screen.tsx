@@ -77,8 +77,8 @@ export function ForgotPasswordScreen() {
       <Card className="w-full max-w-md border-primary/20">
         <CardHeader className="items-center text-center">
           <Image
-            src="/tec-logo.png"
-            alt="Tec Service"
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/support-ms-mark.svg`}
+            alt="Support_MS"
             width={222}
             height={225}
             className="mx-auto mb-2 size-24 object-contain"
@@ -114,7 +114,7 @@ export function ForgotPasswordScreen() {
           ) : step === "email" ? (
             <form onSubmit={handleRequest} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="fp-email">E-mail Tec Service</Label>
+                <Label htmlFor="fp-email">E-mail institucional</Label>
                 <InputWithIcon
                   id="fp-email"
                   type="email"
