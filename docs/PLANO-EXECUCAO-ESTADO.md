@@ -57,7 +57,9 @@
 ## Fase 2 — Backend independente
 
 - [ ] Confirmar fornecedor/URL de alojamento do backend.
-- [x] Criar scaffold independente NestJS, health checks, CORS allowlist e Helmet.\n- [x] Definir primeiro schema Prisma para PostgreSQL (validação CI em curso).\n- [ ] Configurar PostgreSQL e gestão de segredos.
+- [x] Criar scaffold independente NestJS, health checks, CORS allowlist e Helmet.
+- [x] Definir primeiro schema Prisma para PostgreSQL (validação CI em curso).
+- [ ] Configurar PostgreSQL e gestão de segredos.
 - [ ] Criar projecto NestJS e pipeline CI próprio.
 - [ ] Criar schema Prisma e migrações.
 - [ ] Implementar autenticação Argon2id e sessões seguras.
