@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Activity, CheckCircle2, Clock3, Plus, Search, UserRound, Users, X } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { useTickets } from "@/components/providers/ticket-provider";
+import { apiRequest } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { departments, faculties } from "@/lib/mock/data";
-import { loadTickets } from "@/lib/mock/tickets";
 import type { OperatorAvailability, User } from "@/lib/types";
 
 const specialtiesList = ["Hardware", "Redes e Internet", "Software e aplicações", "Impressoras e periféricos", "Segurança informática", "Servidores e sistemas", "Contas e acessos"];
@@ -18,8 +19,13 @@ const empty: Draft = { name: "", email: "", password: "", jobTitle: "Técnico de
 const field = "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm";
 
 export function OperatorsManagement() {
-  const { users, managerSaveOperator } = useAuth();
-  const operators = users.filter((u) => u.role === "operator");
+  const { users, managerSaveOperator, isApiMode } = useAuth();
+  const { tickets } = useTickets();
+  const [apiOperators, setApiOperators] = useState<User[]>([]);
+  const [apiDepartments, setApiDepartments] = useState(departments);
+  const [apiFaculties, setApiFaculties] = useState(faculties);
+  const [apiSectors, setApiSectors] = useState<Array<{ id: string; name: string; departmentId: string }>>([]);
+  const operators = (isApiMode ? apiOperators : users).filter((u) => u.role === "operator");
   const [query, setQuery] = useState("");
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [editing, setEditing] = useState<User | null>(null);
@@ -27,8 +33,30 @@ export function OperatorsManagement() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [tickets] = useState(() => loadTickets());
-  const availableDepartments = departments.filter((d) => !draft.facultyId || d.facultyId === draft.facultyId);
+  const availableDepartments = (isApiMode ? apiDepartments : departments).filter((d) => !draft.facultyId || d.facultyId === draft.facultyId);
+  useEffect(() => {
+    if (!isApiMode) return;
+    let active = true;
+    Promise.all([
+      apiRequest<Array<Record<string, any>>>("/api/v1/users"),
+      apiRequest<Array<{ id: string; name: string; acronym: string; departments: Array<{ id: string; name: string; sectors: Array<{ id: string; name: string }> }> }>>("/api/v1/organization/structure"),
+    ]).then(([rows, units]) => {
+      if (!active) return;
+      setApiOperators(rows.filter((row) => row.role === "operator").map((row) => ({
+        id: row.id, name: row.name, email: row.email, password: "", role: row.role,
+        accountStatus: row.accountStatus, departmentId: row.department?.id ?? "", departmentName: row.department?.name ?? "",
+        facultyId: row.department?.organizationalUnit?.id ?? "", facultyName: row.department?.organizationalUnit?.name ?? "",
+        facultyAcronym: row.department?.organizationalUnit?.acronym ?? "", sectorId: row.sector?.id ?? "", sectorName: row.sector?.name ?? "",
+        phone: row.phone ?? "", jobTitle: row.jobTitle ?? "", profileComplete: Boolean(row.department?.id),
+        availability: row.operatorProfile?.availability ?? "available", maxActiveTickets: row.operatorProfile?.maxActiveTickets ?? 5,
+        specialties: (row.operatorProfile?.specialties ?? []).map((item: { specialty: string }) => item.specialty),
+      } as User)));
+      setApiFaculties(units.map((unit) => ({ id: unit.id, name: unit.name, acronym: unit.acronym })));
+      setApiDepartments(units.flatMap((unit) => unit.departments.map((department) => ({ id: department.id, name: department.name, facultyId: unit.id }))));
+      setApiSectors(units.flatMap((unit) => unit.departments.flatMap((department) => department.sectors.map((sector) => ({ ...sector, departmentId: department.id })))));
+    }).catch((cause) => setError(cause instanceof Error ? cause.message : "Não foi possível carregar a equipa técnica."));
+    return () => { active = false; };
+  }, [isApiMode]);
 
   const visible = useMemo(() => operators.filter((u) => {
     const q = query.trim().toLowerCase();
@@ -52,16 +80,50 @@ export function OperatorsManagement() {
     setDraft({ name: u.name, email: u.email, password: "", jobTitle: u.jobTitle ?? "", phone: u.phone ?? "", facultyId: u.facultyId ?? "", departmentId: u.departmentId ?? "", sectorName: u.sectorName ?? "", specialties: u.specialties ?? [], availability: u.availability ?? "available", maxActiveTickets: String(u.maxActiveTickets ?? 5) });
     setError(""); setOpen(true);
   }
-  function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const email = draft.email.trim().toLowerCase();
     if (!draft.name.trim() || !email) { setError("Nome e e-mail são obrigatórios."); return; }
-    if (!editing && draft.password.length < 6) { setError("A palavra-passe inicial deve ter pelo menos 6 caracteres."); return; }
-    if (users.some((u) => u.email.toLowerCase() === email && u.id !== editing?.id)) { setError("Já existe uma conta com este e-mail."); return; }
+    if (!editing && draft.password.length < (isApiMode ? 12 : 6)) { setError(isApiMode ? "A palavra-passe inicial deve ter pelo menos 12 caracteres." : "A palavra-passe inicial deve ter pelo menos 6 caracteres."); return; }
+    if ((isApiMode ? apiOperators : users).some((u) => u.email.toLowerCase() === email && u.id !== editing?.id)) { setError("Já existe uma conta com este e-mail."); return; }
     const max = Number(draft.maxActiveTickets);
     if (!Number.isInteger(max) || max < 1 || max > 50) { setError("A capacidade deve ser um número entre 1 e 50."); return; }
+    if (isApiMode) {
+      try {
+        const sectorId = apiSectors.find((item) => item.departmentId === draft.departmentId && item.name.toLowerCase() === draft.sectorName.trim().toLowerCase())?.id;
+        const profile = { availability: draft.availability, maxActiveTickets: max, specialties: draft.specialties };
+        let operatorId = editing?.id;
+        if (editing) {
+          await apiRequest("/api/v1/users/" + editing.id, { method: "PATCH", body: JSON.stringify({
+            name: draft.name.trim(), departmentId: draft.departmentId || undefined, sectorId,
+            phone: draft.phone.trim() || undefined, jobTitle: draft.jobTitle.trim() || undefined,
+          }) });
+        } else {
+          const created = await apiRequest<{ id: string }>("/api/v1/users", { method: "POST", body: JSON.stringify({
+            name: draft.name.trim(), email, temporaryPassword: draft.password, role: "operator",
+            departmentId: draft.departmentId || undefined, sectorId,
+            phone: draft.phone.trim() || undefined, jobTitle: draft.jobTitle.trim() || undefined,
+          }) });
+          operatorId = created.id;
+        }
+        await apiRequest("/api/v1/users/" + operatorId + "/operator-profile", { method: "PATCH", body: JSON.stringify(profile) });
+        const rows = await apiRequest<Array<Record<string, any>>>("/api/v1/users");
+        setApiOperators(rows.filter((row) => row.role === "operator").map((row) => ({
+          id: row.id, name: row.name, email: row.email, password: "", role: row.role,
+          accountStatus: row.accountStatus, departmentId: row.department?.id ?? "", departmentName: row.department?.name ?? "",
+          facultyId: row.department?.organizationalUnit?.id ?? "", facultyName: row.department?.organizationalUnit?.name ?? "",
+          facultyAcronym: row.department?.organizationalUnit?.acronym ?? "", sectorId: row.sector?.id ?? "", sectorName: row.sector?.name ?? "",
+          phone: row.phone ?? "", jobTitle: row.jobTitle ?? "", profileComplete: Boolean(row.department?.id),
+          availability: row.operatorProfile?.availability ?? "available", maxActiveTickets: row.operatorProfile?.maxActiveTickets ?? 5,
+          specialties: (row.operatorProfile?.specialties ?? []).map((item: { specialty: string }) => item.specialty),
+        } as User)));
+        setNotice(editing ? "Perfil técnico actualizado." : "Técnico adicionado à equipa.");
+        setOpen(false);
+      } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível guardar o técnico."); }
+      return;
+    }
     const next: User = {
-      id: editing?.id ?? `u-tech-${Date.now()}`, name: draft.name.trim(), email,
+      id: editing?.id ?? "u-tech-" + Date.now(), name: draft.name.trim(), email,
       password: draft.password || editing?.password || "", role: "operator",
       facultyId: draft.facultyId, departmentId: draft.departmentId, sectorName: draft.sectorName.trim() || undefined,
       phone: draft.phone.trim() || undefined, jobTitle: draft.jobTitle.trim() || "Técnico de suporte",
@@ -76,9 +138,17 @@ export function OperatorsManagement() {
   function toggleSpecialty(value: string) {
     setDraft((d) => ({ ...d, specialties: d.specialties.includes(value) ? d.specialties.filter((s) => s !== value) : [...d.specialties, value] }));
   }
-  function changeAvailability(u: User, availability: OperatorAvailability) {
+  async function changeAvailability(u: User, availability: OperatorAvailability) {
+    if (isApiMode) {
+      try {
+        await apiRequest("/api/v1/users/" + u.id + "/operator-profile", { method: "PATCH", body: JSON.stringify({ availability }) });
+        setApiOperators((items) => items.map((item) => item.id === u.id ? { ...item, availability } : item));
+        setNotice("Disponibilidade de " + u.name + " actualizada.");
+      } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível actualizar a disponibilidade."); }
+      return;
+    }
     const result = managerSaveOperator({ ...u, availability });
-    if (result.ok) setNotice(`Disponibilidade de ${u.name} actualizada.`);
+    if (result.ok) setNotice("Disponibilidade de " + u.name + " actualizada.");
     else setError(result.error ?? "Não foi possível actualizar a disponibilidade.");
   }
 
@@ -92,9 +162,9 @@ export function OperatorsManagement() {
     </div>
     {(notice || error) && <div className={`flex items-center justify-between rounded-lg border p-3 text-sm ${error ? "border-red-500/30 text-red-600" : "border-emerald-500/30 text-emerald-600"}`} role="status">{error || notice}<button onClick={() => {setError("");setNotice("");}} aria-label="Fechar"><X className="size-4" /></button></div>}
     <Card><CardHeader className="gap-3"><div><CardTitle>Técnicos da equipa</CardTitle><CardDescription>O volume de tickets é calculado a partir dos registos de demonstração deste navegador.</CardDescription></div><div className="grid gap-2 sm:grid-cols-[1fr_190px]"><div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Pesquisar técnico ou especialidade..." /></div><select className={field} value={availabilityFilter} onChange={(e) => setAvailabilityFilter(e.target.value)}><option value="all">Todas disponibilidades</option><option value="available">Disponíveis</option><option value="busy">Ocupados</option><option value="unavailable">Indisponíveis</option></select></div></CardHeader>
-      <CardContent><div className="space-y-3">{visible.map((u) => { const availability = u.availability ?? "available"; const count = assignedCount(u.id); return <article key={u.id} className="rounded-xl border p-4"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="flex items-start gap-3"><div className="rounded-lg bg-primary/10 p-2 text-primary"><UserRound className="size-5" /></div><div><p className="font-semibold">{u.name}</p><p className="text-xs text-muted-foreground">{u.email} · {u.jobTitle ?? "Técnico de suporte"}</p><p className="mt-1 text-xs text-muted-foreground">{u.sectorName || "Sector não definido"} · {u.phone || "Sem telefone"}</p></div></div><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${availabilityStyles[availability]}`}>{availabilityLabels[availability]}</span><Button size="sm" variant="outline" onClick={() => startEdit(u)}>Editar perfil</Button></div></div><div className="mt-3 flex flex-wrap gap-1.5">{(u.specialties?.length ? u.specialties : ["Sem especialidade definida"]).map((s) => <span key={s} className="rounded-full bg-muted px-2.5 py-1 text-xs">{s}</span>)}</div><div className="mt-3 grid gap-2 sm:grid-cols-3"><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Tickets activos</p><p className="font-semibold">{count}</p></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Capacidade definida</p><p className="font-semibold">{u.maxActiveTickets ?? 5} tickets</p></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Disponibilidade</p><select aria-label={`Disponibilidade de ${u.name}`} className="mt-1 h-8 w-full rounded-md border bg-background px-2 text-sm" value={availability} onChange={(e) => changeAvailability(u, e.target.value as OperatorAvailability)}><option value="available">Disponível</option><option value="busy">Ocupado</option><option value="unavailable">Indisponível</option></select></div></div></article>; })}{visible.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Nenhum técnico corresponde aos filtros.</p>}</div></CardContent>
+      <CardContent><div className="space-y-3">{visible.map((u) => { const availability = u.availability ?? "available"; const count = assignedCount(u.id); return <article key={u.id} className="rounded-xl border p-4"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="flex items-start gap-3"><div className="rounded-lg bg-primary/10 p-2 text-primary"><UserRound className="size-5" /></div><div><p className="font-semibold">{u.name}</p><p className="text-xs text-muted-foreground">{u.email} · {u.jobTitle ?? "Técnico de suporte"}</p><p className="mt-1 text-xs text-muted-foreground">{u.sectorName || "Sector não definido"} · {u.phone || "Sem telefone"}</p></div></div><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${availabilityStyles[availability]}`}>{availabilityLabels[availability]}</span><Button size="sm" variant="outline" onClick={() => startEdit(u)}>Editar perfil</Button></div></div><div className="mt-3 flex flex-wrap gap-1.5">{(u.specialties?.length ? u.specialties : ["Sem especialidade definida"]).map((s) => <span key={s} className="rounded-full bg-muted px-2.5 py-1 text-xs">{s}</span>)}</div><div className="mt-3 grid gap-2 sm:grid-cols-3"><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Tickets activos</p><p className="font-semibold">{count}</p></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Capacidade definida</p><p className="font-semibold">{u.maxActiveTickets ?? 5} tickets</p></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Disponibilidade</p><select aria-label={`Disponibilidade de ${u.name}`} className="mt-1 h-8 w-full rounded-md border bg-background px-2 text-sm" value={availability} onChange={(e) => void changeAvailability(u, e.target.value as OperatorAvailability)}><option value="available">Disponível</option><option value="busy">Ocupado</option><option value="unavailable">Indisponível</option></select></div></div></article>; })}{visible.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Nenhum técnico corresponde aos filtros.</p>}</div></CardContent>
     </Card>
-    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground"><strong className="text-foreground">Limite da demonstração:</strong> perfis e disponibilidade ficam guardados no navegador. A capacidade é informativa nesta versão e ainda não bloqueia automaticamente novas atribuições. Para operação real, é necessária validação no backend.</div>
-    {open && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3" onMouseDown={(e) => {if(e.target===e.currentTarget)setOpen(false);}}><div role="dialog" aria-modal="true" className="my-6 w-full max-w-2xl rounded-xl border bg-background shadow-xl"><div className="flex items-center justify-between border-b p-5"><div><h2 className="font-semibold">{editing ? "Editar técnico" : "Adicionar técnico"}</h2><p className="text-sm text-muted-foreground">Dados profissionais e competências da equipa.</p></div><Button size="icon" variant="ghost" onClick={() => setOpen(false)} aria-label="Fechar"><X className="size-4" /></Button></div><form onSubmit={save} className="space-y-4 p-5"><div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm"><span>Nome completo *</span><Input required value={draft.name} onChange={(e)=>setDraft({...draft,name:e.target.value})}/></label><label className="space-y-1 text-sm"><span>E-mail institucional *</span><Input required type="email" value={draft.email} onChange={(e)=>setDraft({...draft,email:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Função</span><Input value={draft.jobTitle} onChange={(e)=>setDraft({...draft,jobTitle:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Telefone</span><Input value={draft.phone} onChange={(e)=>setDraft({...draft,phone:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Faculdade / unidade</span><select className={field} value={draft.facultyId} onChange={(e)=>setDraft({...draft,facultyId:e.target.value,departmentId:""})}><option value="">Seleccionar unidade</option>{faculties.map((f)=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label><label className="space-y-1 text-sm"><span>Departamento</span><select className={field} value={draft.departmentId} onChange={(e)=>setDraft({...draft,departmentId:e.target.value})}><option value="">Seleccionar departamento</option>{availableDepartments.map((d)=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label><label className="space-y-1 text-sm"><span>Sector</span><Input value={draft.sectorName} onChange={(e)=>setDraft({...draft,sectorName:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Capacidade de tickets activos</span><Input type="number" min="1" max="50" value={draft.maxActiveTickets} onChange={(e)=>setDraft({...draft,maxActiveTickets:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Disponibilidade</span><select className={field} value={draft.availability} onChange={(e)=>setDraft({...draft,availability:e.target.value as OperatorAvailability})}><option value="available">Disponível</option><option value="busy">Ocupado</option><option value="unavailable">Indisponível</option></select></label>{!editing && <label className="space-y-1 text-sm sm:col-span-2"><span>Palavra-passe inicial *</span><Input required minLength={6} type="password" value={draft.password} onChange={(e)=>setDraft({...draft,password:e.target.value})}/></label>}</div><div><p className="mb-2 text-sm font-medium">Especialidades técnicas</p><div className="grid gap-2 sm:grid-cols-2">{specialtiesList.map((s)=><label key={s} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.specialties.includes(s)} onChange={()=>toggleSpecialty(s)}/>{s}</label>)}</div></div>{error && <p className="text-sm text-red-600">{error}</p>}<div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={()=>setOpen(false)}>Cancelar</Button><Button type="submit">Guardar técnico</Button></div></form></div></div>}
+    {!isApiMode&&<div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground"><strong className="text-foreground">Limite da demonstração:</strong> perfis e disponibilidade ficam guardados no navegador.</div>}
+    {open && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3" onMouseDown={(e) => {if(e.target===e.currentTarget)setOpen(false);}}><div role="dialog" aria-modal="true" className="my-6 w-full max-w-2xl rounded-xl border bg-background shadow-xl"><div className="flex items-center justify-between border-b p-5"><div><h2 className="font-semibold">{editing ? "Editar técnico" : "Adicionar técnico"}</h2><p className="text-sm text-muted-foreground">Dados profissionais e competências da equipa.</p></div><Button size="icon" variant="ghost" onClick={() => setOpen(false)} aria-label="Fechar"><X className="size-4" /></Button></div><form onSubmit={(event)=>void save(event)} className="space-y-4 p-5"><div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm"><span>Nome completo *</span><Input required value={draft.name} onChange={(e)=>setDraft({...draft,name:e.target.value})}/></label><label className="space-y-1 text-sm"><span>E-mail institucional *</span><Input required type="email" value={draft.email} onChange={(e)=>setDraft({...draft,email:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Função</span><Input value={draft.jobTitle} onChange={(e)=>setDraft({...draft,jobTitle:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Telefone</span><Input value={draft.phone} onChange={(e)=>setDraft({...draft,phone:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Faculdade / unidade</span><select className={field} value={draft.facultyId} onChange={(e)=>setDraft({...draft,facultyId:e.target.value,departmentId:""})}><option value="">Seleccionar unidade</option>{(isApiMode ? apiFaculties : faculties).map((f)=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label><label className="space-y-1 text-sm"><span>Departamento</span><select className={field} value={draft.departmentId} onChange={(e)=>setDraft({...draft,departmentId:e.target.value})}><option value="">Seleccionar departamento</option>{availableDepartments.map((d)=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label><label className="space-y-1 text-sm"><span>Sector</span><Input value={draft.sectorName} onChange={(e)=>setDraft({...draft,sectorName:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Capacidade de tickets activos</span><Input type="number" min="1" max="50" value={draft.maxActiveTickets} onChange={(e)=>setDraft({...draft,maxActiveTickets:e.target.value})}/></label><label className="space-y-1 text-sm"><span>Disponibilidade</span><select className={field} value={draft.availability} onChange={(e)=>setDraft({...draft,availability:e.target.value as OperatorAvailability})}><option value="available">Disponível</option><option value="busy">Ocupado</option><option value="unavailable">Indisponível</option></select></label>{!editing && <label className="space-y-1 text-sm sm:col-span-2"><span>Palavra-passe inicial *</span><Input required minLength={isApiMode ? 12 : 6} type="password" value={draft.password} onChange={(e)=>setDraft({...draft,password:e.target.value})}/></label>}</div><div><p className="mb-2 text-sm font-medium">Especialidades técnicas</p><div className="grid gap-2 sm:grid-cols-2">{specialtiesList.map((s)=><label key={s} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.specialties.includes(s)} onChange={()=>toggleSpecialty(s)}/>{s}</label>)}</div></div>{error && <p className="text-sm text-red-600">{error}</p>}<div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={()=>setOpen(false)}>Cancelar</Button><Button type="submit">Guardar técnico</Button></div></form></div></div>}
   </div>;
 }
