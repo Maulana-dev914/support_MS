@@ -216,7 +216,8 @@ export function ManagerTicketsPanel() {
                       </span>
                     )}
                   </div>
-                  <h4 className="mt-2 font-semibold">{ticket.title}</h4>\n                  <Link href={`/tickets/details?id=${encodeURIComponent(ticket.id)}`} className="mt-1 inline-flex text-xs font-medium text-primary hover:underline">Abrir detalhes e histórico →</Link>
+                  <h4 className="mt-2 font-semibold">{ticket.title}</h4>
+                  <Link href={`/tickets/details?id=${encodeURIComponent(ticket.id)}`} className="mt-1 inline-flex text-xs font-medium text-primary hover:underline">Abrir detalhes e histórico →</Link>
                   <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{ticket.description}</p>
                   <p className="mt-2 text-xs text-muted-foreground">
                     {ticket.category ?? "Sem categoria"} · {department?.name ?? "Departamento não identificado"}
