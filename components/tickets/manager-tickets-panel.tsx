@@ -332,7 +332,7 @@ export function ManagerTicketsPanel() {
 
       <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
         <ClipboardList className="mt-0.5 size-4 shrink-0" />
-        <p>Esta versão é uma demonstração: as alterações ficam guardadas no armazenamento local do navegador. Para uma equipa real, será necessário backend, base de dados partilhada e permissões verificadas no servidor.</p>
+        {!isApiMode&&<p>Esta versão é uma demonstração: as alterações ficam guardadas no armazenamento local do navegador.</p>}
       </div>
     </div>
   );
