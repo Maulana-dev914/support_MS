@@ -1,5 +1,5 @@
-import { AccountStatus, UserRole } from "@prisma/client";
-import { IsEmail, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from "class-validator";
+import { AccountStatus, OperatorAvailability, UserRole } from "@prisma/client";
+import { IsEmail, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength, IsInt, Min, Max, IsArray, ArrayUnique, ArrayMaxSize } from "class-validator";
 export class CreateUserDto {
   @IsString() @MinLength(2) @MaxLength(120) name!: string;
   @IsEmail() @MaxLength(254) email!: string;
@@ -18,4 +18,9 @@ export class UpdateUserDto {
   @IsOptional() @IsUUID() sectorId?: string;
   @IsOptional() @IsString() @MaxLength(40) phone?: string;
   @IsOptional() @IsString() @MaxLength(100) jobTitle?: string;
+}
+export class UpdateOperatorProfileDto {
+  @IsOptional() @IsEnum(OperatorAvailability) availability?: OperatorAvailability;
+  @IsOptional() @IsInt() @Min(1) @Max(100) maxActiveTickets?: number;
+  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) specialties?: string[];
 }
