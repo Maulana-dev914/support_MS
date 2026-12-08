@@ -33,7 +33,7 @@ export class UsersService {
   async update(id: string, dto: UpdateUserDto) {
     const existing = await this.prisma.user.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException("Utilizador não encontrado.");
-    if (existing.role === "admin" && dto.accountStatus && dto.accountStatus !== "active") {
+    if (existing.role === "admin" && ((dto.accountStatus && dto.accountStatus !== "active") || (dto.role && dto.role !== "admin"))) {
       const activeAdmins = await this.prisma.user.count({ where: { role: "admin", accountStatus: "active" } });
       if (activeAdmins <= 1) throw new BadRequestException("Não é possível suspender o último administrador activo.");
     }
@@ -47,7 +47,7 @@ export class UsersService {
       select: { id: true, name: true, email: true, role: true, accountStatus: true, departmentId: true, sectorId: true, updatedAt: true },
     });
     if (dto.role === "operator" && existing.role !== "operator") await this.prisma.operatorProfile.upsert({ where: { userId: id }, create: { userId: id }, update: {} });
-    if (dto.role && dto.role !== "operator" && existing.role === "operator") await this.prisma.operatorProfile.deleteMany({ where: { userId: id } });
+    if (dto.role && dto.role !== "operator" && existing.role === "operator") {\n      const activeTickets = await this.prisma.ticket.count({ where: { assignedOperatorId: id, status: { in: ["aberto", "pendente", "em_progresso"] } } });\n      if (activeTickets > 0) throw new BadRequestException("Transfira os tickets activos antes de retirar o perfil de técnico.");\n      await this.prisma.operatorProfile.deleteMany({ where: { userId: id } });\n    }
     if (dto.accountStatus && dto.accountStatus !== "active") await this.prisma.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
     return updated;
   }
