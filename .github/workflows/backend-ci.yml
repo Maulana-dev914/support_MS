@@ -18,6 +18,8 @@ permissions:
 jobs:
   validate-api:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://support_ms:local-only@localhost:5432/support_ms?schema=public
     services:
       postgres:
         image: postgres:16
