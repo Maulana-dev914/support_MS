@@ -87,7 +87,7 @@ export class TicketsService {
     });
   }
 
-  async updateStatus(user: AuthenticatedUser, id: string, dto: UpdateTicketStatusDto) {
+  async addDiagnosis(user: AuthenticatedUser, id: string, content: string) {\n    await this.ensureAccess(user, id);\n    return this.prisma.$transaction([\n      this.prisma.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.diagnosis, content: content.trim() } }),\n      this.prisma.auditLog.create({ data: { actorId: user.id, action: "ticket.diagnosis_added", entityType: "ticket", entityId: id } }),\n    ]);\n  }\n\n  async updateStatus(user: AuthenticatedUser, id: string, dto: UpdateTicketStatusDto) {
     const ticket = await this.ensureAccess(user, id);
     if (ticket.status === TicketStatus.fechado) throw new BadRequestException("Ticket encerrado; o solicitante deve reabri-lo.");
     if (dto.status === TicketStatus.fechado) throw new BadRequestException("Apenas o solicitante pode confirmar o encerramento.");
