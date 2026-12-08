@@ -30,7 +30,8 @@ export function ForgotPasswordScreen() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
-  const [demoCode, setDemoCode] = useState<string | null>(null);\n  const [sent, setSent] = useState(false);
+  const [demoCode, setDemoCode] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
 
   async function handleRequest(e: React.FormEvent) {
     e.preventDefault();
@@ -86,9 +87,11 @@ export function ForgotPasswordScreen() {
             {isApiMode || step === "email" ? "Recuperar palavra-passe" : "Nova palavra-passe"}
           </CardTitle>
           <CardDescription>
-            {step === "email"
-              ? `Enviaremos um código para o seu e-mail ${INSTITUTIONAL_DOMAIN}`
-              : "Introduza o código e defina uma nova palavra-passe"}
+            {isApiMode
+              ? "Se a recuperação estiver configurada, receberá um link seguro no e-mail associado à conta."
+              : step === "email"
+                ? `Enviaremos um código para o seu e-mail ${INSTITUTIONAL_DOMAIN}`
+                : "Introduza o código e defina uma nova palavra-passe"}
           </CardDescription>
         </CardHeader>
         <CardContent>
