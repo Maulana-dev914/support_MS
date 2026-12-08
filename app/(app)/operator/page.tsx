@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Ticket, Clock, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { StatsCards } from "@/components/dashboard/stats-cards";
 import { useAuth } from "@/components/providers/auth-provider";
-import { loadTickets } from "@/lib/mock/tickets";
+import { useTickets } from "@/components/providers/ticket-provider";
 import type { Ticket as TicketType } from "@/lib/types";
 
 export default function OperatorDashboardPage() {
   const { user } = useAuth();
-  const [tickets, setTickets] = useState<TicketType[]>([]);
-  useEffect(() => { setTickets(loadTickets()); }, []);
+  const { tickets } = useTickets();
   const assigned = useMemo(
     () => tickets.filter((ticket) => ticket.assignedToUserId === user?.id),
     [tickets, user?.id],
