@@ -5,7 +5,7 @@ import { AuthenticatedUser } from "../auth/auth.types";
 import { AccessTokenGuard } from "../auth/access-token.guard";
 import { RolesGuard } from "../auth/roles.guard";
 import { Roles } from "../auth/roles.decorator";
-import { CreateUserDto, UpdateOperatorProfileDto, UpdateUserDto } from "./users.dto";
+import { CreateUserDto, UpdateOperatorProfileDto, UpdateSelfProfileDto, UpdateUserDto } from "./users.dto";
 import { UsersService } from "./users.service";
 @Controller("users")
 @UseGuards(AccessTokenGuard, RolesGuard)
