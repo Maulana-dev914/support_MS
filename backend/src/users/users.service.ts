@@ -74,8 +74,10 @@ export class UsersService {
       if (!department) throw new BadRequestException("Departamento inválido ou inactivo.");
     }
     if (dto.sectorId) {
+      const targetDepartmentId = dto.departmentId ?? existing.departmentId;
+      if (!targetDepartmentId) throw new BadRequestException("Seleccione o departamento antes do sector.");
       const sector = await this.prisma.sector.findFirst({
-        where: { id: dto.sectorId, departmentId: dto.departmentId ?? existing.departmentId, active: true },
+        where: { id: dto.sectorId, departmentId: targetDepartmentId, active: true },
       });
       if (!sector) throw new BadRequestException("O sector não pertence ao departamento.");
     }
