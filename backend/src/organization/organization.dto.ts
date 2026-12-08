@@ -1,4 +1,4 @@
-import { IsString, IsUUID, MaxLength, MinLength } from "class-validator";
+import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from "class-validator";
 export class CreateUnitDto {
   @IsString() @MinLength(2) @MaxLength(140) name!: string;
   @IsString() @MinLength(2) @MaxLength(20) acronym!: string;
