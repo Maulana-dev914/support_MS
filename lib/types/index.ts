@@ -31,6 +31,7 @@ export interface User {
   facultyId: string;
   departmentId: string;
   sectorName?: string;
+  sectorId?: string;
   phone?: string;
   jobTitle?: string;
   profileComplete: boolean;
@@ -40,7 +41,7 @@ export interface User {
   maxActiveTickets?: number;
 }
 
-export type TicketActivityType = "created" | "comment" | "diagnosis" | "intervention" | "status" | "assignment" | "priority" | "resolution_confirmed" | "reopened";
+export type TicketActivityType = "created" | "comment" | "diagnosis" | "intervention" | "status" | "assignment" | "priority" | "resolution_confirmed" | "reopened" | "information_requested";
 
 export interface TicketActivity {
   id: string;
@@ -55,6 +56,7 @@ export interface TicketActivity {
 
 export interface Ticket {
   id: string;
+  ticketNumber?: string;
   title: string;
   description: string;
   status: TicketStatus;
