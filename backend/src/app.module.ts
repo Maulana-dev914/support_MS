@@ -9,6 +9,7 @@ import { TicketsModule } from "./tickets/tickets.module";
 import { UsersModule } from "./users/users.module";
 import { ReportsModule } from "./reports/reports.module";
 import { KnowledgeModule } from "./knowledge/knowledge.module";
+import { SlaModule } from "./sla/sla.module";
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { KnowledgeModule } from "./knowledge/knowledge.module";
     UsersModule,
     ReportsModule,
     KnowledgeModule,
+    SlaModule,
     TicketsModule,
     OrganizationModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
