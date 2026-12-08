@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+
 import { Ticket, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/auth-provider";
-import { loadTickets } from "@/lib/mock/tickets";
+import { useTickets } from "@/components/providers/ticket-provider";
 import { getDepartment, getFaculty } from "@/lib/mock/data";
 import type { Ticket as TicketType, TicketPriority } from "@/lib/types";
 import { priorityBadgeClass, statusBadgeClass } from "@/lib/theme/role-colors";
@@ -33,16 +33,8 @@ export function TicketsList({
   showPriorityPending?: boolean;
 }) {
   const { user } = useAuth();
-  const [tickets, setTickets] = useState<TicketType[]>([]);
-
-  useEffect(() => {
-    const all = loadTickets();
-    if (filter === "mine" && user) {
-      setTickets(all.filter((t) => t.createdByUserId === user.id));
-    } else {
-      setTickets(all);
-    }
-  }, [filter, user]);
+  const { tickets: allTickets } = useTickets();
+  const tickets = filter === "mine" && user ? allTickets.filter((t) => t.createdByUserId === user.id) : allTickets;
 
   if (tickets.length === 0) {
     return (
@@ -56,7 +48,7 @@ export function TicketsList({
     <ul className="space-y-3">
       {tickets.map((t) => {
         const fac = getFaculty(t.facultyId);
-        const dep = getDepartment(t.departmentId);
+        const dep = t.departmentName ?? getDepartment(t.departmentId)?.name;
         return (
           <li
             key={t.id}
@@ -66,7 +58,7 @@ export function TicketsList({
               <div className="flex items-start gap-2">
                 <Ticket className="mt-0.5 size-5 shrink-0 text-sky-600" />
                 <div>
-                  <p className="font-medium">{t.title}</p>
+                  <p className="font-medium">{t.ticketNumber ?? t.id} · {t.title}</p>
                   <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">
                     {t.description}
                   </p>
@@ -100,7 +92,7 @@ export function TicketsList({
               </div>
             </div>
             <p className="text-muted-foreground mt-3 text-xs">
-              {fac?.name} · {dep?.name}
+              {fac?.name ?? ""}{fac?.name && dep ? " · " : ""}{dep ?? ""}
             </p>
           </li>
         );
