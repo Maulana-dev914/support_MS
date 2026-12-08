@@ -72,14 +72,14 @@ describe("AuthService", () => {
       user: { id: "user-uuid", accountStatus: "active" },
     };
     const tokenUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const userUpdate = jest.fn().mockResolvedValue({});
+    const userUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
     const sessionUpdateMany = jest.fn().mockResolvedValue({ count: 2 });
     const auditCreate = jest.fn().mockResolvedValue({});
     const prisma = {
       passwordResetToken: { findUnique: jest.fn().mockResolvedValue(reset) },
       $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback({
         passwordResetToken: { updateMany: tokenUpdateMany },
-        user: { update: userUpdate },
+        user: { updateMany: userUpdateMany },
         session: { updateMany: sessionUpdateMany },
         auditLog: { create: auditCreate },
       })),
@@ -88,7 +88,7 @@ describe("AuthService", () => {
     const result = await service.resetPassword(token, "new-secure-password-2026");
     expect(result.success).toBe(true);
     expect(tokenUpdateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ usedAt: null }) }));
-    expect(userUpdate).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "user-uuid" }, data: { passwordHash: expect.any(String) } }));
+    expect(userUpdateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "user-uuid", accountStatus: "active" }, data: { passwordHash: expect.any(String) } }));
     expect(sessionUpdateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "user-uuid", revokedAt: null } }));
     expect(auditCreate).toHaveBeenCalled();
   });
