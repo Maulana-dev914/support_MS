@@ -79,10 +79,13 @@ export function SlaManagement() {
       return;
     }
     let active = true;
-    void Promise.all([
-      apiRequest<Array<{ id: string; priority: TicketPriority; responseTargetMinutes: number; resolutionTargetMinutes: number }>>("/api/v1/sla/policies"),
-      ...tickets.map((ticket) => apiRequest<Record<string, any>>("/api/v1/sla/tickets/" + ticket.id).then((value) => ({ id: ticket.id, value })).catch(() => ({ id: ticket.id, value: { configured: false } }))),
-    ]).then(([rows, ...states]) => {
+    const policiesRequest = apiRequest<Array<{ id: string; priority: TicketPriority; responseTargetMinutes: number; resolutionTargetMinutes: number }>>("/api/v1/sla/policies");
+    const statesRequest = Promise.all(tickets.map((ticket) =>
+      apiRequest<Record<string, any>>("/api/v1/sla/tickets/" + ticket.id)
+        .then((value) => ({ id: ticket.id, value }))
+        .catch(() => ({ id: ticket.id, value: { configured: false } }))
+    ));
+    void Promise.all([policiesRequest, statesRequest]).then(([rows, states]) => {
       if (!active) return;
       const nextPolicies = { ...defaults };
       const ids: Partial<Record<TicketPriority, string>> = {};
