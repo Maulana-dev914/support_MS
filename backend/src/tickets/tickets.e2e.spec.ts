@@ -47,7 +47,7 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
   });
 
   it("authenticates users and enforces the complete requester/operator ticket lifecycle", async () => {
-    const adminEmail = "admin-" + suffix + "@example.test";
+    const adminEmail = "admin-" + suffix + "@example.com";
     const bootstrap = await request("/auth/bootstrap-admin", {
       method: "POST",
       body: JSON.stringify({ name: "CI Administrator", email: adminEmail, password, bootstrapSecret }),
@@ -72,9 +72,9 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     });
     expect(sector.response.status).toBe(201);
 
-    const requesterEmail = "requester-" + suffix + "@example.test";
-    const operatorEmail = "operator-" + suffix + "@example.test";
-    const secondRequesterEmail = "other-" + suffix + "@example.test";
+    const requesterEmail = "requester-" + suffix + "@example.com";
+    const operatorEmail = "operator-" + suffix + "@example.com";
+    const secondRequesterEmail = "other-" + suffix + "@example.com";
     const createUser = async (name: string, email: string, role: "requester" | "operator") => request("/users", {
       method: "POST", headers: bearer(adminToken),
       body: JSON.stringify({
