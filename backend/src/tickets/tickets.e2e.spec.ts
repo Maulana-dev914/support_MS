@@ -173,5 +173,41 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     expect(report.response.status).toBe(200);
     expect(report.body.totals.total).toBe(1);
     expect(report.body.byCategory).toEqual([{ category: "Networks and Internet", count: 1 }]);
+
+    const article = await request("/knowledge", {
+      method: "POST", headers: bearer(operatorSession.body.accessToken),
+      body: JSON.stringify({
+        title: "Procedimento de rede QA",
+        summary: "Passos de verificação de conectividade para o ambiente de teste.",
+        category: "Redes",
+        body: "1. Confirmar a ligação física.\n2. Validar o endereço IP.\n3. Testar a conectividade.",
+      }),
+    });
+    expect(article.response.status).toBe(201);
+    expect(article.body.status).toBe("draft");
+    const editDraft = await request("/knowledge/" + article.body.id, {
+      method: "PATCH", headers: bearer(operatorSession.body.accessToken),
+      body: JSON.stringify({ summary: "Procedimento de rede actualizado para o ambiente de teste." }),
+    });
+    expect(editDraft.response.status).toBe(200);
+    const forbiddenPublish = await request("/knowledge/" + article.body.id, {
+      method: "PATCH", headers: bearer(operatorSession.body.accessToken),
+      body: JSON.stringify({ status: "published" }),
+    });
+    expect(forbiddenPublish.response.status).toBe(403);
+    const publish = await request("/knowledge/" + article.body.id, {
+      method: "PATCH", headers: bearer(adminToken),
+      body: JSON.stringify({ status: "published" }),
+    });
+    expect(publish.response.status).toBe(200);
+    const archive = await request("/knowledge/" + article.body.id, {
+      method: "PATCH", headers: bearer(adminToken),
+      body: JSON.stringify({ status: "archived" }),
+    });
+    expect(archive.response.status).toBe(200);
+    const hiddenArchived = await request("/knowledge/" + article.body.id, {
+      headers: bearer(requesterSession.body.accessToken),
+    });
+    expect(hiddenArchived.response.status).toBe(403);
   }, 60000);
 });
