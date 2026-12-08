@@ -87,7 +87,15 @@ export class TicketsService {
     });
   }
 
-  async addDiagnosis(user: AuthenticatedUser, id: string, content: string) {\n    await this.ensureAccess(user, id);\n    return this.prisma.$transaction([\n      this.prisma.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.diagnosis, content: content.trim() } }),\n      this.prisma.auditLog.create({ data: { actorId: user.id, action: "ticket.diagnosis_added", entityType: "ticket", entityId: id } }),\n    ]);\n  }\n\n  async updateStatus(user: AuthenticatedUser, id: string, dto: UpdateTicketStatusDto) {
+  async addDiagnosis(user: AuthenticatedUser, id: string, content: string) {
+    await this.ensureAccess(user, id);
+    return this.prisma.$transaction([
+      this.prisma.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.diagnosis, content: content.trim() } }),
+      this.prisma.auditLog.create({ data: { actorId: user.id, action: "ticket.diagnosis_added", entityType: "ticket", entityId: id } }),
+    ]);
+  }
+
+  async updateStatus(user: AuthenticatedUser, id: string, dto: UpdateTicketStatusDto) {
     const ticket = await this.ensureAccess(user, id);
     if (ticket.status === TicketStatus.fechado) throw new BadRequestException("Ticket encerrado; o solicitante deve reabri-lo.");
     if (dto.status === TicketStatus.fechado) throw new BadRequestException("Apenas o solicitante pode confirmar o encerramento.");
@@ -117,7 +125,18 @@ export class TicketsService {
     });
   }
 
-  async updatePriority(actor: AuthenticatedUser, id: string, priority: TicketPriority) {\n    const ticket = await this.prisma.ticket.findUnique({ where: { id } });\n    if (!ticket) throw new NotFoundException("Ticket não encontrado.");\n    const updated = await this.prisma.ticket.update({ where: { id }, data: { priority } });\n    await this.prisma.$transaction([\n      this.prisma.ticketActivity.create({ data: { ticketId: id, authorId: actor.id, type: TicketActivityType.priority, content: "Prioridade alterada para " + priority + "." } }),\n      this.prisma.auditLog.create({ data: { actorId: actor.id, action: "ticket.priority_changed", entityType: "ticket", entityId: id, beforeData: { priority: ticket.priority }, afterData: { priority } } }),\n    ]);\n    return updated;\n  }\n\n  async assign(actor: AuthenticatedUser, id: string, operatorId: string) {
+  async updatePriority(actor: AuthenticatedUser, id: string, priority: TicketPriority) {
+    const ticket = await this.prisma.ticket.findUnique({ where: { id } });
+    if (!ticket) throw new NotFoundException("Ticket não encontrado.");
+    const updated = await this.prisma.ticket.update({ where: { id }, data: { priority } });
+    await this.prisma.$transaction([
+      this.prisma.ticketActivity.create({ data: { ticketId: id, authorId: actor.id, type: TicketActivityType.priority, content: "Prioridade alterada para " + priority + "." } }),
+      this.prisma.auditLog.create({ data: { actorId: actor.id, action: "ticket.priority_changed", entityType: "ticket", entityId: id, beforeData: { priority: ticket.priority }, afterData: { priority } } }),
+    ]);
+    return updated;
+  }
+
+  async assign(actor: AuthenticatedUser, id: string, operatorId: string) {
     const ticket = await this.prisma.ticket.findUnique({ where: { id } });
     if (!ticket) throw new NotFoundException("Ticket não encontrado.");
     return this.prisma.$transaction(async (tx) => {
