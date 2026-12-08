@@ -235,7 +235,7 @@ export function UsersManagement() {
 
       <Card>
         <CardHeader className="gap-3">
-          <div><CardTitle>Contas registadas</CardTitle><CardDescription>Consulte, pesquise e actualize os utilizadores da demonstração.</CardDescription></div>
+          <div><CardTitle>Contas registadas</CardTitle><CardDescription>{isApiMode ? "Consulte, pesquise e actualize as contas registadas no servidor." : "Consulte, pesquise e actualize os utilizadores da demonstração."}</CardDescription></div>
           <div className="grid gap-2 sm:grid-cols-[1fr_190px_170px]">
             <div className="relative"><Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Pesquisar nome, e-mail ou função..." className="pl-9" /></div>
             <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className="h-9 rounded-lg border border-input bg-background px-3 text-sm"><option value="all">Todos os perfis</option><option value="requester">Solicitante</option><option value="operator">Operador Técnico</option><option value="manager">Gestor do Sistema</option><option value="admin">Administrador</option></select>
