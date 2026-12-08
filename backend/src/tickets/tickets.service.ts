@@ -110,21 +110,22 @@ export class TicketsService {
       throw new BadRequestException("Registe a intervenção antes de marcar como resolvido.");
     }
     return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
       if (dto.intervention?.trim()) {
         await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.intervention, content: dto.intervention.trim() } });
       }
       const updated = await tx.ticket.update({
         where: { id }, data: {
           status: dto.status,
-          ...(dto.status === TicketStatus.resolvido ? { resolvedAt: new Date() } : { resolvedAt: null }),
-          ...(dto.status === TicketStatus.em_progresso && !ticket.firstResponseAt ? { firstResponseAt: new Date() } : {}),
+          ...(dto.status === TicketStatus.resolvido ? { resolvedAt: now } : { resolvedAt: null }),
+          ...((dto.status === TicketStatus.em_progresso || dto.status === TicketStatus.resolvido) && !ticket.firstResponseAt ? { firstResponseAt: now } : {}),
         },
       });
-      if (dto.status === TicketStatus.em_progresso && !ticket.firstResponseAt) {
-        await tx.ticketSla.updateMany({ where: { ticketId: id, responseMetAt: null }, data: { responseMetAt: new Date() } });
+      if ((dto.status === TicketStatus.em_progresso || dto.status === TicketStatus.resolvido) && !ticket.firstResponseAt) {
+        await tx.ticketSla.updateMany({ where: { ticketId: id, responseMetAt: null }, data: { responseMetAt: now } });
       }
       if (dto.status === TicketStatus.resolvido) {
-        await tx.ticketSla.updateMany({ where: { ticketId: id }, data: { resolutionMetAt: new Date() } });
+        await tx.ticketSla.updateMany({ where: { ticketId: id }, data: { resolutionMetAt: now } });
       }
       await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.status, content: "Estado alterado para " + dto.status + "." } });
       await tx.auditLog.create({
@@ -205,7 +206,9 @@ export class TicketsService {
     if (ticket.requesterId !== user.id) throw new ForbiddenException();
     if (ticket.status !== TicketStatus.resolvido) throw new BadRequestException("Só pode confirmar um ticket marcado como resolvido.");
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.ticket.update({ where: { id }, data: { status: TicketStatus.fechado, closedAt: new Date() } });
+      const changed = await tx.ticket.updateMany({ where: { id, requesterId: user.id, status: TicketStatus.resolvido }, data: { status: TicketStatus.fechado, closedAt: new Date() } });
+      if (changed.count !== 1) throw new ConflictException("O ticket foi alterado em simultâneo. Actualize e tente novamente.");
+      const updated = await tx.ticket.findUniqueOrThrow({ where: { id } });
       await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.resolution_confirmed, content: "Solicitante confirmou a resolução e encerrou o ticket." } });
       await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.resolution_confirmed", entityType: "ticket", entityId: id } });
       return updated;
@@ -217,7 +220,9 @@ export class TicketsService {
     if (ticket.requesterId !== user.id) throw new ForbiddenException();
     if (ticket.status !== TicketStatus.fechado) throw new BadRequestException("Apenas tickets encerrados podem ser reabertos.");
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.ticket.update({ where: { id }, data: { status: TicketStatus.aberto, resolvedAt: null, closedAt: null, reopenedAt: new Date() } });
+      const changed = await tx.ticket.updateMany({ where: { id, requesterId: user.id, status: TicketStatus.fechado }, data: { status: TicketStatus.aberto, resolvedAt: null, closedAt: null, reopenedAt: new Date() } });
+      if (changed.count !== 1) throw new ConflictException("O ticket foi alterado em simultâneo. Actualize e tente novamente.");
+      const updated = await tx.ticket.findUniqueOrThrow({ where: { id } });
       await tx.ticketSla.updateMany({ where: { ticketId: id }, data: { resolutionMetAt: null } });
       await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.reopened, content: "Solicitante reabriu o ticket." } });
       await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.reopened", entityType: "ticket", entityId: id } });
