@@ -48,15 +48,15 @@ export function AppSidebar() {
           <div className="relative size-9 shrink-0">
             <Image
               src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/tec-logo.png`}
-              alt="Tec Service"
+              alt="Support_MS"
               fill
               className="object-contain"
             />
           </div>
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-            <span className="truncate font-semibold">Tec Service</span>
+            <span className="truncate font-semibold">Support_MS</span>
             <span className="text-muted-foreground truncate text-xs">
-              Gestão de Suporte
+              Gestão de ocorrências de TI
             </span>
           </div>
         </Link>
