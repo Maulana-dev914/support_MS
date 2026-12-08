@@ -43,6 +43,7 @@ interface AuthContextValue {
     code: string;
   }) => { ok: boolean; error?: string };
   updateProfile: (data: Partial<User>) => { ok: boolean; error?: string };
+  adminSaveUser: (updated: User) => { ok: boolean; error?: string };
   requestPasswordReset: (email: string) => { ok: boolean; error?: string; demoCode?: string };
   resetPassword: (data: {
     email: string;
@@ -82,7 +83,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           (session.role as string) === "employee" ? "requester" : session.role;
         const normalized = { ...session, role } as User;
         const fresh = registry.find((u) => u.id === normalized.id) ?? normalized;
-        setUser(fresh);
+        if ((fresh.accountStatus ?? "active") === "active") setUser(fresh);
+        else localStorage.removeItem(SESSION_KEY);
       }
     } catch {
       localStorage.removeItem(SESSION_KEY);
@@ -119,8 +121,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(
     (email: string, password: string) => {
       const found = findUserInRegistry(users, email, password);
-      if (!found) {
-        return { ok: false, error: "E-mail ou palavra-passe incorrectos." };
+      if (!found || (found.accountStatus ?? "active") !== "active") {
+        return { ok: false, error: "E-mail, palavra-passe ou estado da conta inválido." };
       }
       persistSession(found);
       navigateAfterAuth(found);
@@ -139,10 +141,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
       const found = findUserInRegistry(users, normalized, password);
-      if (!found) {
+      if (!found || (found.accountStatus ?? "active") !== "active") {
         return {
           ok: false,
-          error: "Conta não encontrada. Crie uma conta ou recupere a palavra-passe.",
+          error: "Conta não encontrada, suspensa ou com acesso pendente.",
         };
       }
       persistSession(found);
@@ -222,6 +224,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, syncUser, router]
   );
 
+  const adminSaveUser = useCallback(
+    (updated: User) => {
+      if (user?.role !== "admin") {
+        return { ok: false, error: "Apenas administradores podem gerir utilizadores." };
+      }
+      const normalizedEmail = updated.email.toLowerCase().trim();
+      if (users.some((item) => item.email.toLowerCase() === normalizedEmail && item.id !== updated.id)) {
+        return { ok: false, error: "Já existe uma conta com este e-mail." };
+      }
+      const nextUser = { ...updated, email: normalizedEmail };
+      const nextUsers = upsertUser(users, nextUser);
+      setUsers(nextUsers);
+      if (user.id === nextUser.id) persistSession(nextUser);
+      return { ok: true };
+    },
+    [user, users, persistSession]
+  );
+
   const requestPasswordReset = useCallback(
     (email: string) => {
       const normalized = email.toLowerCase().trim();
@@ -284,6 +304,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout,
       register,
       updateProfile,
+      adminSaveUser,
       requestPasswordReset,
       resetPassword,
       pendingCode,
@@ -299,6 +320,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout,
       register,
       updateProfile,
+      adminSaveUser,
       requestPasswordReset,
       resetPassword,
       pendingCode,
