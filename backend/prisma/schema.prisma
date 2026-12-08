@@ -173,6 +173,8 @@ model Ticket {
   equipmentModel      String?         @map("equipment_model")
   equipmentIdentifier String?         @map("equipment_identifier")
   location            String?
+  diagnosis           String?
+  intervention        String?
   firstResponseAt     DateTime?       @map("first_response_at")
   resolvedAt          DateTime?       @map("resolved_at")
   closedAt            DateTime?       @map("closed_at")
