@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/auth-provider";
 import { loadTickets, updateTicket } from "@/lib/mock/tickets";
-import { getDepartment, getFaculty } from "@/lib/mock/data";
-import type { Ticket, TicketPriority, TicketStatus } from "@/lib/types";
+import { getDepartment } from "@/lib/mock/data";
+import type { Ticket, TicketStatus } from "@/lib/types";
 
 type PageKind = "analytics" | "reports" | "department" | "priority" | "knowledge" | "assets" | "history" | "help" | "support";
 const statusLabels: Record<TicketStatus, string> = { aberto: "Novo", pendente: "Pendente", em_progresso: "Em resolução", resolvido: "Resolvido", fechado: "Encerrado" };
@@ -30,7 +30,7 @@ function BarList({ entries }: { entries: { label: string; value: number }[] }) {
 }
 
 export function InsightsPage({ kind }: { kind: PageKind }) {
-  const { user, users } = useAuth();
+  const { user } = useAuth();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [query, setQuery] = useState("");
   const [period, setPeriod] = useState("all");
@@ -68,7 +68,7 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
   const filteredKnowledge = useMemo(() => articles.filter(a => (a.title+" "+a.category+" "+a.summary).toLowerCase().includes(query.toLowerCase())),[query]);
 
   function confirmResolution(ticket: Ticket) {
-    const updated = updateTicket(ticket.id, { status: "fechado" as TicketStatus });
+    const updated = updateTicket(ticket.id, { status: "fechado" as TicketStatus, resolutionConfirmedAt: new Date().toISOString() });
     setTickets(updated);
     setNotice(`A resolução de ${ticket.id} foi confirmada e a ocorrência foi encerrada.`);
   }
