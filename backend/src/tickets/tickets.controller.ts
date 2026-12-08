@@ -21,11 +21,15 @@ export class TicketsController {
   addActivity(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CreateActivityDto) {
     return this.tickets.addActivity(user, id, dto);
   }
-  @Post(":id/diagnosis") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)\n  addDiagnosis(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CreateDiagnosisDto) { return this.tickets.addDiagnosis(user, id, dto.content); }\n  @Patch(":id/status") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
+  @Post(":id/diagnosis") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
+  addDiagnosis(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CreateDiagnosisDto) { return this.tickets.addDiagnosis(user, id, dto.content); }
+  @Patch(":id/status") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
   updateStatus(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateTicketStatusDto) {
     return this.tickets.updateStatus(user, id, dto);
   }
-  @Patch(":id/priority") @Roles(UserRole.manager, UserRole.admin)\n  updatePriority(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdatePriorityDto) { return this.tickets.updatePriority(user, id, dto.priority); }\n  @Patch(":id/assignment") @Roles(UserRole.manager, UserRole.admin)
+  @Patch(":id/priority") @Roles(UserRole.manager, UserRole.admin)
+  updatePriority(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdatePriorityDto) { return this.tickets.updatePriority(user, id, dto.priority); }
+  @Patch(":id/assignment") @Roles(UserRole.manager, UserRole.admin)
   assign(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: AssignTicketDto) {
     return this.tickets.assign(user, id, dto.operatorId);
   }
