@@ -1,6 +1,24 @@
-import type { Ticket, TicketPriority } from "@/lib/types";
+import type { Ticket, TicketActivity, TicketPriority } from "@/lib/types";
 
 const STORAGE_KEY = "sgs-tickets";
+const ACTIVITY_KEY = "support-ms-ticket-activities";
+
+export function loadTicketActivities(ticketId: string): TicketActivity[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const all = JSON.parse(localStorage.getItem(ACTIVITY_KEY) ?? "[]") as TicketActivity[];
+    return all.filter((item) => item.ticketId === ticketId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  } catch { return []; }
+}
+
+export function addTicketActivity(activity: Omit<TicketActivity, "id" | "createdAt"> & { id?: string; createdAt?: string }) {
+  if (typeof window === "undefined") return;
+  try {
+    const all = JSON.parse(localStorage.getItem(ACTIVITY_KEY) ?? "[]") as TicketActivity[];
+    all.push({ ...activity, id: activity.id ?? `act-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, createdAt: activity.createdAt ?? new Date().toISOString() });
+    localStorage.setItem(ACTIVITY_KEY, JSON.stringify(all));
+  } catch { /* A demonstração não deve interromper o fluxo principal. */ }
+}
 
 export const defaultTickets: Ticket[] = [
   {
@@ -60,7 +78,7 @@ export function updateTicketPriority(ticketId: string, priority: TicketPriority)
 
 export function updateTicket(
   ticketId: string,
-  changes: Partial<Pick<Ticket, "priority" | "status" | "assignedToUserId" | "diagnosis" | "intervention" | "resolutionConfirmedAt">>
+  changes: Partial<Pick<Ticket, "priority" | "status" | "assignedToUserId" | "diagnosis" | "intervention" | "resolutionConfirmedAt" | "resolvedAt" | "reopenedAt">>
 ) {
   const tickets = loadTickets();
   const now = new Date().toISOString();
