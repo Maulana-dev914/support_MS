@@ -10,7 +10,7 @@ export class KnowledgeService {
     return this.prisma.knowledgeArticle.findMany({
       where: user.role === UserRole.admin || user.role === UserRole.manager ? {} : { OR: [{ status: KnowledgeStatus.published }, { authorId: user.id }] },
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
-      select: { id: true, title: true, summary: true, category: true, status: true, authorId: true, publishedAt: true, createdAt: true, updatedAt: true },
+      select: { id: true, title: true, summary: true, category: true, body: true, status: true, authorId: true, publishedAt: true, createdAt: true, updatedAt: true },
       take: 200,
     });
   }

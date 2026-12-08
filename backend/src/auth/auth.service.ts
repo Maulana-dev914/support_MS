@@ -40,20 +40,35 @@ export class AuthService {
       throw new UnauthorizedException("Token de acesso inválido ou expirado.");
     }
   }
-  private async issueSession(user: { id: string; email: string; name: string; role: UserRole }) {
+  private async issueSession(user: {
+    id: string; email: string; name: string; role: UserRole;
+    departmentId?: string | null; sectorId?: string | null; phone?: string | null; jobTitle?: string | null;
+    sector?: { name: string } | null;
+    department?: { name: string; organizationalUnit: { id: string; name: string; acronym: string } } | null;
+  }) {
     const refreshToken = randomBytes(48).toString("base64url");
     const session = await this.prisma.session.create({
       data: { userId: user.id, tokenHash: this.hashToken(refreshToken), expiresAt: new Date(Date.now() + REFRESH_TTL_MS) },
     });
     return {
-      user: { id: user.id, email: user.email, name: user.name, role: user.role },
+      user: {
+        id: user.id, email: user.email, name: user.name, role: user.role,
+        departmentId: user.departmentId ?? "", departmentName: user.department?.name ?? "", sectorId: user.sectorId ?? "",
+        sectorName: user.sector?.name ?? "", phone: user.phone ?? "", jobTitle: user.jobTitle ?? "",
+        facultyId: user.department?.organizationalUnit.id ?? "",
+        facultyName: user.department?.organizationalUnit.name ?? "",
+        facultyAcronym: user.department?.organizationalUnit.acronym ?? "",
+      },
       accessToken: this.signAccessToken({ sub: user.id, role: user.role, sid: session.id }),
       accessTokenExpiresIn: ACCESS_TTL_SECONDS, refreshToken,
       refreshTokenExpiresIn: Math.floor(REFRESH_TTL_MS / 1000), tokenType: "Bearer",
     };
   }
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email.trim().toLowerCase() } });
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email.trim().toLowerCase() },
+      include: { sector: true, department: { include: { organizationalUnit: true } } },
+    });
     const valid = user && user.accountStatus === "active"
       ? await argon2.verify(user.passwordHash, dto.password).catch(() => false) : false;
     if (!valid || !user) throw new UnauthorizedException("Credenciais inválidas.");
@@ -62,7 +77,10 @@ export class AuthService {
   }
   async refresh(refreshToken: string) {
     const tokenHash = this.hashToken(refreshToken);
-    const existing = await this.prisma.session.findUnique({ where: { tokenHash }, include: { user: true } });
+    const existing = await this.prisma.session.findUnique({
+      where: { tokenHash },
+      include: { user: { include: { sector: true, department: { include: { organizationalUnit: true } } } } },
+    });
     if (!existing || existing.revokedAt || existing.expiresAt <= new Date() || existing.user.accountStatus !== "active") {
       throw new UnauthorizedException("Sessão de renovação inválida ou expirada.");
     }
@@ -77,7 +95,14 @@ export class AuthService {
       });
     });
     return {
-      user: { id: existing.user.id, email: existing.user.email, name: existing.user.name, role: existing.user.role },
+      user: {
+        id: existing.user.id, email: existing.user.email, name: existing.user.name, role: existing.user.role,
+        departmentId: existing.user.departmentId ?? "", departmentName: existing.user.department?.name ?? "", sectorId: existing.user.sectorId ?? "",
+        sectorName: existing.user.sector?.name ?? "", phone: existing.user.phone ?? "", jobTitle: existing.user.jobTitle ?? "",
+        facultyId: existing.user.department?.organizationalUnit.id ?? "",
+        facultyName: existing.user.department?.organizationalUnit.name ?? "",
+        facultyAcronym: existing.user.department?.organizationalUnit.acronym ?? "",
+      },
       accessToken: this.signAccessToken({ sub: existing.user.id, role: existing.user.role, sid: next.id }),
       accessTokenExpiresIn: ACCESS_TTL_SECONDS, refreshToken: replacement,
       refreshTokenExpiresIn: Math.floor(REFRESH_TTL_MS / 1000), tokenType: "Bearer",

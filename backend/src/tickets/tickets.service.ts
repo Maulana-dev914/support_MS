@@ -41,7 +41,7 @@ export class TicketsService {
         data: {
           ticketNumber, title: dto.title.trim(), description: dto.description.trim(),
           category: dto.category?.trim(), requesterId: user.id, departmentId: dto.departmentId, priority: TicketPriority.media,
-          sectorId: dto.sectorId, equipmentType: dto.equipmentType?.trim(),
+          sectorId: dto.sectorId, sectorName: dto.sectorName?.trim(), equipmentType: dto.equipmentType?.trim(),
           equipmentBrand: dto.equipmentBrand?.trim(), equipmentModel: dto.equipmentModel?.trim(),
           equipmentIdentifier: dto.equipmentIdentifier?.trim(), location: dto.location?.trim(),
         },
@@ -67,11 +67,15 @@ export class TicketsService {
     return this.prisma.ticket.findMany({
       where, orderBy: { createdAt: "desc" }, take: 100,
       select: {
-        id: true, ticketNumber: true, title: true, category: true, status: true,
-        priority: true, location: true, createdAt: true, updatedAt: true,
+        id: true, ticketNumber: true, title: true, description: true, category: true, status: true,
+        priority: true, location: true, sectorName: true, equipmentType: true, equipmentBrand: true,
+        equipmentModel: true, equipmentIdentifier: true, diagnosis: true, intervention: true,
+        firstResponseAt: true, resolvedAt: true, closedAt: true, reopenedAt: true,
+        createdAt: true, updatedAt: true,
         requester: { select: { id: true, name: true } },
         assignedOperator: { select: { id: true, name: true } },
-        department: { select: { id: true, name: true } }, sector: { select: { id: true, name: true } },
+        department: { select: { id: true, name: true, organizationalUnit: { select: { id: true, name: true, acronym: true } } } },
+        sector: { select: { id: true, name: true } },
       },
     });
   }
@@ -91,10 +95,22 @@ export class TicketsService {
 
   async addDiagnosis(user: AuthenticatedUser, id: string, content: string) {
     await this.ensureAccess(user, id);
-    return this.prisma.$transaction([
-      this.prisma.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.diagnosis, content: content.trim() } }),
-      this.prisma.auditLog.create({ data: { actorId: user.id, action: "ticket.diagnosis_added", entityType: "ticket", entityId: id } }),
-    ]);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.ticket.update({ where: { id }, data: { diagnosis: content.trim() } });
+      await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.diagnosis, content: content.trim() } });
+      await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.diagnosis_added", entityType: "ticket", entityId: id } });
+      return updated;
+    });
+  }
+
+  async addIntervention(user: AuthenticatedUser, id: string, content: string) {
+    await this.ensureAccess(user, id);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.ticket.update({ where: { id }, data: { intervention: content.trim() } });
+      await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.intervention, content: content.trim() } });
+      await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.intervention_added", entityType: "ticket", entityId: id } });
+      return updated;
+    });
   }
 
   async updateStatus(user: AuthenticatedUser, id: string, dto: UpdateTicketStatusDto) {
@@ -123,6 +139,7 @@ export class TicketsService {
       const updated = await tx.ticket.update({
         where: { id }, data: {
           status: dto.status,
+          ...(dto.intervention?.trim() ? { intervention: dto.intervention.trim() } : {}),
           ...(dto.status === TicketStatus.resolvido ? { resolvedAt: now } : { resolvedAt: null }),
           ...((dto.status === TicketStatus.em_progresso || dto.status === TicketStatus.resolvido) && !ticket.firstResponseAt ? { firstResponseAt: now } : {}),
         },
@@ -205,6 +222,26 @@ export class TicketsService {
       }
       throw error;
     }
+  }
+
+  async unassign(actor: AuthenticatedUser, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const ticket = await tx.ticket.findUnique({ where: { id } });
+      if (!ticket) throw new NotFoundException("Ticket não encontrado.");
+      if (ticket.status === TicketStatus.resolvido || ticket.status === TicketStatus.fechado) {
+        throw new BadRequestException("Não é possível alterar a atribuição de um ticket resolvido ou encerrado.");
+      }
+      if (!ticket.assignedOperatorId) return ticket;
+      const updated = await tx.ticket.update({ where: { id }, data: { assignedOperatorId: null } });
+      await tx.ticketActivity.create({
+        data: { ticketId: id, authorId: actor.id, type: TicketActivityType.assignment, content: "A atribuição do ticket foi removida." },
+      });
+      await tx.auditLog.create({
+        data: { actorId: actor.id, action: "ticket.unassigned", entityType: "ticket", entityId: id,
+          beforeData: { assignedOperatorId: ticket.assignedOperatorId }, afterData: { assignedOperatorId: null } },
+      });
+      return updated;
+    });
   }
 
   async confirmResolution(user: AuthenticatedUser, id: string) {

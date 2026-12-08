@@ -3,10 +3,11 @@ import Link from "next/link";
 
 import { useEffect, useMemo, useState } from "react";
 import { ClipboardList, Search, Save, UserRound, Wrench } from "lucide-react";
-import { addTicketActivity, loadTickets, updateTicket } from "@/lib/mock/tickets";
+import { useTickets } from "@/components/providers/ticket-provider";
+import { apiRequest } from "@/lib/api/client";
 import { getDepartment } from "@/lib/mock/data";
 import { useAuth } from "@/components/providers/auth-provider";
-import type { Ticket, TicketPriority, TicketStatus } from "@/lib/types";
+import type { Ticket, TicketPriority, TicketStatus, User } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { DismissibleAlert } from "@/components/ui/dismissible-alert";
 
@@ -54,21 +55,30 @@ const textAreaClass =
   "min-h-20 w-full rounded-lg border border-slate-200 bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-slate-700";
 
 export function ManagerTicketsPanel() {
-  const { users, user } = useAuth();
-  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const { users, user, isApiMode } = useAuth();
+  const { tickets, refresh, updateTicket, addActivity, isLoading } = useTickets();
   const [drafts, setDrafts] = useState<Record<string, TicketDraft>>({});
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
   const [msg, setMsg] = useState("");
+  const [apiTechnicians, setApiTechnicians] = useState<User[]>([]);
 
   const technicians = useMemo(
-    () => users.filter((user) => user.role === "operator" && (user.accountStatus ?? "active") === "active" && (user.availability ?? "available") !== "unavailable"),
-    [users],
+    () => (isApiMode ? apiTechnicians : users).filter((item) => item.role === "operator" && (item.accountStatus ?? "active") === "active" && (item.availability ?? "available") !== "unavailable"),
+    [users, apiTechnicians, isApiMode],
   );
 
+  useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
-    setTickets(loadTickets());
-  }, []);
+    if (!isApiMode) return;
+    void apiRequest<Array<Record<string, any>>>("/api/v1/users").then((rows) => setApiTechnicians(rows.filter((row) => row.role === "operator").map((row) => ({
+      id: row.id, name: row.name, email: row.email, password: "", role: row.role,
+      accountStatus: row.accountStatus, departmentId: row.department?.id ?? "", facultyId: row.department?.organizationalUnit?.id ?? "",
+      availability: row.operatorProfile?.availability ?? "available", maxActiveTickets: row.operatorProfile?.maxActiveTickets ?? 10,
+      specialties: (row.operatorProfile?.specialties ?? []).map((item: { specialty: string }) => item.specialty),
+      profileComplete: Boolean(row.department?.id),
+    } as User)))).catch((cause) => setMsg(cause instanceof Error ? cause.message : "Não foi possível carregar os técnicos."));
+  }, [isApiMode]);
 
   function draftFor(ticket: Ticket): TicketDraft {
     return drafts[ticket.id] ?? {
@@ -87,7 +97,7 @@ export function ManagerTicketsPanel() {
     }));
   }
 
-  function saveTicket(ticket: Ticket) {
+  async function saveTicket(ticket: Ticket) {
     const draft = draftFor(ticket);
     if (!draft.priority) {
       setMsg("Defina a prioridade antes de guardar a actualização.");
@@ -101,24 +111,28 @@ export function ManagerTicketsPanel() {
       setMsg("Ocorrências encerradas não podem ser alteradas pela triagem. O solicitante pode reabri-las.");
       return;
     }
-    updateTicket(ticket.id, {
-      priority: draft.priority,
-      status: draft.status,
-      assignedToUserId: draft.assignedToUserId || undefined,
-      diagnosis: draft.diagnosis.trim() || undefined,
-      intervention: draft.intervention.trim() || undefined,
-    });
-    const actorId = user?.id ?? "manager";
-    const actorName = user?.name ?? "Gestor de TI";
-    if (draft.priority !== ticket.priority) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"priority",content:"Prioridade definida como "+priorityLabels[draft.priority as TicketPriority]+"."});
-    if (draft.status !== ticket.status) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"status",content:"Estado alterado para "+statusLabels[draft.status]+"."});
-    if (draft.assignedToUserId !== (ticket.assignedToUserId ?? "")) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"assignment",content:draft.assignedToUserId ? "Ocorrência atribuída a um técnico." : "Atribuição removida."});
-    if (draft.diagnosis.trim() && draft.diagnosis.trim() !== (ticket.diagnosis ?? "")) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"diagnosis",content:draft.diagnosis.trim()});
-    if (draft.intervention.trim() && draft.intervention.trim() !== (ticket.intervention ?? "")) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"intervention",content:draft.intervention.trim()});
-    setTickets(loadTickets());
-    setMsg(`Ocorrência ${ticket.id} actualizada com sucesso.`);
+    try {
+      await updateTicket(ticket.id, {
+        priority: draft.priority,
+        status: draft.status,
+        assignedToUserId: draft.assignedToUserId || undefined,
+        diagnosis: draft.diagnosis.trim() || undefined,
+        intervention: draft.intervention.trim() || undefined,
+      });
+      if (!isApiMode) {
+        const actorId = user?.id ?? "manager";
+        const actorName = user?.name ?? "Gestor de TI";
+        if (draft.priority !== ticket.priority) await addActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"priority",content:"Prioridade definida como "+priorityLabels[draft.priority]+"."});
+        if (draft.status !== ticket.status) await addActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"status",content:"Estado alterado para "+statusLabels[draft.status]+"."});
+        if (draft.assignedToUserId !== (ticket.assignedToUserId ?? "")) await addActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"assignment",content:draft.assignedToUserId ? "Ocorrência atribuída a um técnico." : "Atribuição removida."});
+        if (draft.diagnosis.trim() && draft.diagnosis.trim() !== (ticket.diagnosis ?? "")) await addActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"diagnosis",content:draft.diagnosis.trim()});
+        if (draft.intervention.trim() && draft.intervention.trim() !== (ticket.intervention ?? "")) await addActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"intervention",content:draft.intervention.trim()});
+      }
+      setMsg("Ocorrência actualizada com sucesso.");
+    } catch (cause) {
+      setMsg(cause instanceof Error ? cause.message : "Não foi possível actualizar a ocorrência.");
+    }
   }
-
   const visibleTickets = tickets.filter((ticket) => {
     if (ticket.status === "fechado") return false;
     const query = search.trim().toLowerCase();
@@ -306,7 +320,7 @@ export function ManagerTicketsPanel() {
                   <UserRound className="size-3.5" />
                   {assigned ? `Atribuído a ${assigned.name}` : "Ainda sem técnico atribuído"}
                 </p>
-                <Button onClick={() => saveTicket(ticket)} className="gap-2 sm:w-auto">
+                <Button onClick={() => void saveTicket(ticket)} className="gap-2 sm:w-auto">
                   <Save className="size-4" />
                   Guardar actualização
                 </Button>
@@ -318,7 +332,7 @@ export function ManagerTicketsPanel() {
 
       <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
         <ClipboardList className="mt-0.5 size-4 shrink-0" />
-        <p>Esta versão é uma demonstração: as alterações ficam guardadas no armazenamento local do navegador. Para uma equipa real, será necessário backend, base de dados partilhada e permissões verificadas no servidor.</p>
+        {!isApiMode&&<p>Esta versão é uma demonstração: as alterações ficam guardadas no armazenamento local do navegador.</p>}
       </div>
     </div>
   );

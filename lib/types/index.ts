@@ -30,7 +30,11 @@ export interface User {
   role: UserRole;
   facultyId: string;
   departmentId: string;
+  departmentName?: string;
+  facultyName?: string;
+  facultyAcronym?: string;
   sectorName?: string;
+  sectorId?: string;
   phone?: string;
   jobTitle?: string;
   profileComplete: boolean;
@@ -40,7 +44,7 @@ export interface User {
   maxActiveTickets?: number;
 }
 
-export type TicketActivityType = "created" | "comment" | "diagnosis" | "intervention" | "status" | "assignment" | "priority" | "resolution_confirmed" | "reopened";
+export type TicketActivityType = "created" | "comment" | "diagnosis" | "intervention" | "status" | "assignment" | "priority" | "resolution_confirmed" | "reopened" | "information_requested";
 
 export interface TicketActivity {
   id: string;
@@ -55,6 +59,7 @@ export interface TicketActivity {
 
 export interface Ticket {
   id: string;
+  ticketNumber?: string;
   title: string;
   description: string;
   status: TicketStatus;
@@ -63,7 +68,9 @@ export interface Ticket {
   /** Campos institucionais legados mantidos para compatibilidade com a demo actual. */
   facultyId: string;
   departmentId: string;
+  departmentName?: string;
   sectorName?: string;
+  sectorId?: string;
   category?: string;
   equipmentType?: string;
   equipmentBrand?: string;

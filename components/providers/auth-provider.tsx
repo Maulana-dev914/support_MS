@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
+import { apiLogin, apiLogout, apiRequest, isApiModeEnabled, type ApiUser } from "@/lib/api/client";
 import type { User } from "@/lib/types";
 import {
   clearPasswordReset,
@@ -30,11 +31,12 @@ const SESSION_KEY = "sgs-auth-user";
 
 interface AuthContextValue {
   user: User | null;
+  isApiMode: boolean;
   users: User[];
   institutionalEmails: string[];
   isLoading: boolean;
-  login: (email: string, password: string) => { ok: boolean; error?: string };
-  loginInstitutional: (email: string, password: string) => { ok: boolean; error?: string };
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  loginInstitutional: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
   register: (data: {
     name: string;
@@ -42,7 +44,7 @@ interface AuthContextValue {
     password: string;
     code: string;
   }) => { ok: boolean; error?: string };
-  updateProfile: (data: Partial<User>) => { ok: boolean; error?: string };
+  updateProfile: (data: Partial<User>) => Promise<{ ok: boolean; error?: string }>;
   adminSaveUser: (updated: User) => { ok: boolean; error?: string };
   managerSaveOperator: (updated: User) => { ok: boolean; error?: string };
   requestPasswordReset: (email: string) => { ok: boolean; error?: string; demoCode?: string };
@@ -74,6 +76,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   } | null>(null);
 
   useEffect(() => {
+    if (isApiModeEnabled()) {
+      setUsers([]);
+      setIsLoading(false);
+      return;
+    }
     const registry = loadUserRegistry(mockUsers);
     setUsers(registry);
     try {
@@ -95,6 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const persistSession = useCallback((next: User | null) => {
     setUser(next);
+    if (isApiModeEnabled()) return;
     if (next) {
       localStorage.setItem(SESSION_KEY, JSON.stringify(next));
     } else {
@@ -104,6 +112,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const syncUser = useCallback(
     (updated: User) => {
+      if (isApiModeEnabled()) {
+        setUser(updated);
+        return users;
+      }
       const nextUsers = upsertUser(users, updated);
       setUsers(nextUsers);
       persistSession(updated);
@@ -120,7 +132,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const login = useCallback(
-    (email: string, password: string) => {
+    async (email: string, password: string) => {
+      if (isApiModeEnabled()) {
+        try {
+          const apiUser = await apiLogin(email.trim().toLowerCase(), password);
+          const authenticated: User = {
+            id: apiUser.id, name: apiUser.name, email: apiUser.email, password: "",
+            role: apiUser.role, departmentId: apiUser.departmentId ?? "",
+            sectorId: apiUser.sectorId || undefined, sectorName: apiUser.sectorName || undefined,
+            departmentName: apiUser.departmentName || undefined,
+            facultyId: apiUser.facultyId ?? "", facultyName: apiUser.facultyName || undefined,
+            facultyAcronym: apiUser.facultyAcronym || undefined,
+            phone: apiUser.phone || undefined, jobTitle: apiUser.jobTitle || undefined,
+            profileComplete: Boolean(apiUser.departmentId), accountStatus: "active",
+          };
+          persistSession(authenticated);
+          navigateAfterAuth(authenticated);
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "Não foi possível autenticar." };
+        }
+      }
       const found = findUserInRegistry(users, email, password);
       if (!found || (found.accountStatus ?? "active") !== "active") {
         return { ok: false, error: "E-mail, palavra-passe ou estado da conta inválido." };
@@ -133,29 +165,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginInstitutional = useCallback(
-    (email: string, password: string) => {
+    async (email: string, password: string) => {
       const normalized = email.toLowerCase().trim();
       if (!isInstitutionalEmail(normalized)) {
-        return {
-          ok: false,
-          error: `Utilize o seu e-mail Tec Service (${INSTITUTIONAL_DOMAIN}).`,
-        };
+        return { ok: false, error: `Utilize o seu e-mail Tec Service (${INSTITUTIONAL_DOMAIN}).` };
       }
-      const found = findUserInRegistry(users, normalized, password);
-      if (!found || (found.accountStatus ?? "active") !== "active") {
-        return {
-          ok: false,
-          error: "Conta não encontrada, suspensa ou com acesso pendente.",
-        };
-      }
-      persistSession(found);
-      navigateAfterAuth(found);
-      return { ok: true };
+      return login(normalized, password);
     },
-    [users, persistSession, navigateAfterAuth]
+    [login]
   );
 
   const logout = useCallback(() => {
+    if (isApiModeEnabled()) void apiLogout();
     persistSession(null);
     router.push("/login");
   }, [persistSession, router]);
@@ -172,6 +193,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(
     (data: { name: string; email: string; password: string; code: string }) => {
+      if (isApiModeEnabled()) return { ok: false, error: "O registo público está desactivado. Solicite a criação da conta ao administrador." };
       if (!pendingReg || !pendingCode) {
         return { ok: false, error: "Reinicie o processo de registo." };
       }
@@ -206,20 +228,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateProfile = useCallback(
-    (data: Partial<User>) => {
+    async (data: Partial<User>) => {
       if (!user) return { ok: false, error: "Sessão expirada." };
-      if (!data.facultyId || !data.departmentId) {
-        return { ok: false, error: "Seleccione faculdade e departamento." };
+      if (isApiModeEnabled()) {
+        try {
+          const updated = await apiRequest<ApiUser>("/api/v1/users/me", {
+            method: "PATCH",
+            body: JSON.stringify({
+              name: data.name?.trim(), departmentId: data.departmentId || undefined,
+              phone: data.phone, jobTitle: data.jobTitle,
+            }),
+          });
+          const nextUser: User = { ...user, ...data, ...updated, profileComplete: Boolean(updated.departmentId) };
+          syncUser(nextUser);
+          if (!user.profileComplete && nextUser.profileComplete) router.push(getPostLoginPath(nextUser));
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "Não foi possível actualizar o perfil." };
+        }
       }
-      const updated: User = {
-        ...user,
-        ...data,
-        profileComplete: true,
-      };
+      if (!data.facultyId || !data.departmentId) return { ok: false, error: "Seleccione faculdade e departamento." };
+      const updated: User = { ...user, ...data, profileComplete: true };
       syncUser(updated);
-      if (!user.profileComplete) {
-        router.push(getPostLoginPath(updated));
-      }
+      if (!user.profileComplete) router.push(getPostLoginPath(updated));
       return { ok: true };
     },
     [user, syncUser, router]
@@ -227,6 +258,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const adminSaveUser = useCallback(
     (updated: User) => {
+      if (isApiModeEnabled()) return { ok: false, error: "A gestão de utilizadores está a ser ligada à API. Esta acção não altera dados de demonstração." };
       if (user?.role !== "admin") {
         return { ok: false, error: "Apenas administradores podem gerir utilizadores." };
       }
@@ -245,6 +277,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const managerSaveOperator = useCallback(
     (updated: User) => {
+      if (isApiModeEnabled()) return { ok: false, error: "A gestão de técnicos está a ser ligada à API. Esta acção não altera dados de demonstração." };
       if (user?.role !== "manager") return { ok: false, error: "Apenas gestores podem gerir a equipa técnica." };
       if (updated.role !== "operator") return { ok: false, error: "Só é permitido gerir contas de operador técnico." };
       const normalizedEmail = updated.email.toLowerCase().trim();
@@ -260,6 +293,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const requestPasswordReset = useCallback(
     (email: string) => {
+      if (isApiModeEnabled()) return { ok: false, error: "A recuperação de palavra-passe por e-mail ainda não está disponível no backend." };
       const normalized = email.toLowerCase().trim();
       if (!isInstitutionalEmail(normalized)) {
         return {
@@ -280,6 +314,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const resetPassword = useCallback(
     (data: { email: string; code: string; password: string }) => {
+      if (isApiModeEnabled()) return { ok: false, error: "A recuperação de palavra-passe por e-mail ainda não está disponível no backend." };
       const pending = getPasswordReset();
       const normalized = data.email.toLowerCase().trim();
       if (!pending || pending.email !== normalized) {
@@ -312,6 +347,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       user,
+      isApiMode: isApiModeEnabled(),
       users,
       institutionalEmails,
       isLoading,

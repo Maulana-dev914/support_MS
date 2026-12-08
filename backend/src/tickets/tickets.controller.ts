@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { UserRole } from "@prisma/client";
 import { AccessTokenGuard } from "../auth/access-token.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -23,12 +23,20 @@ export class TicketsController {
   }
   @Post(":id/diagnosis") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
   addDiagnosis(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CreateDiagnosisDto) { return this.tickets.addDiagnosis(user, id, dto.content); }
+  @Post(":id/intervention") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
+  addIntervention(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CreateDiagnosisDto) {
+    return this.tickets.addIntervention(user, id, dto.content);
+  }
   @Patch(":id/status") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
   updateStatus(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateTicketStatusDto) {
     return this.tickets.updateStatus(user, id, dto);
   }
   @Patch(":id/priority") @Roles(UserRole.manager, UserRole.admin)
   updatePriority(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdatePriorityDto) { return this.tickets.updatePriority(user, id, dto.priority); }
+  @Delete(":id/assignment") @Roles(UserRole.manager, UserRole.admin)
+  unassign(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.tickets.unassign(user, id);
+  }
   @Patch(":id/assignment") @Roles(UserRole.manager, UserRole.admin)
   assign(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: AssignTicketDto) {
     return this.tickets.assign(user, id, dto.operatorId);

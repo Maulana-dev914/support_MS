@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DismissibleAlert } from "@/components/ui/dismissible-alert";
 import { useAuth } from "@/components/providers/auth-provider";
-import { addTicket, addTicketActivity } from "@/lib/mock/tickets";
+import { useTickets } from "@/components/providers/ticket-provider";
+import { apiRequest } from "@/lib/api/client";
 import { departments } from "@/lib/mock/data";
-import type { Ticket } from "@/lib/types";
 
 const categories = [
   "Computadores e hardware",
@@ -38,7 +38,8 @@ const fieldClass =
   "flex h-10 w-full rounded-md border border-sky-200 bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-sky-700";
 
 export function NewTicketForm() {
-  const { user } = useAuth();
+  const { user, isApiMode } = useAuth();
+  const { createTicket } = useTickets();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
@@ -53,8 +54,20 @@ export function NewTicketForm() {
   const [location, setLocation] = useState("");
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
+    if (isApiMode) {
+      let active = true;
+      void apiRequest<Array<{ id: string; name: string; acronym: string; departments: Array<{ id: string; name: string; sectors: Array<{ id: string; name: string }> }> }>>("/api/v1/organization/structure")
+        .then((units) => {
+          if (!active) return;
+          setDepartmentOptions(units.flatMap((unit) => unit.departments.map((department) => ({ id: department.id, name: department.name, facultyId: unit.id }))));
+          setSectorOptions(units.flatMap((unit) => unit.departments.flatMap((department) => department.sectors.map((sector) => ({ ...sector, departmentId: department.id })))));
+        })
+        .catch((cause) => setError(cause instanceof Error ? cause.message : "Não foi possível carregar a estrutura organizacional."));
+      return () => { active = false; };
+    }
     try {
       const storedDepartments = localStorage.getItem("support-ms-departments");
       const storedSectors = localStorage.getItem("support-ms-sectors");
@@ -63,54 +76,42 @@ export function NewTicketForm() {
     } catch {
       // Mantém as opções iniciais da demonstração.
     }
-  }, []);
+  }, [isApiMode]);
 
   const selectedDepartment = useMemo(
     () => departmentOptions.find((department) => department.id === departmentId),
     [departmentOptions, departmentId],
   );
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
     if (!title.trim() || !description.trim() || !category || !departmentId || !location.trim()) {
       setError("Preencha o assunto, categoria, descrição, departamento e localização.");
       return;
     }
-
-    const ticket: Ticket = {
-      id: `tk-${Date.now()}`,
-      title: title.trim(),
-      description: description.trim(),
-      status: "aberto",
-      priority: null,
-      facultyId: selectedDepartment?.facultyId ?? user.facultyId ?? "fac-servicos-centrais",
-      departmentId,
-      sectorName: sectorName.trim() || undefined,
-      category,
-      equipmentType: equipmentType || undefined,
-      equipmentBrand: equipmentBrand.trim() || undefined,
-      equipmentModel: equipmentModel.trim() || undefined,
-      equipmentIdentifier: equipmentIdentifier.trim() || undefined,
-      location: location.trim(),
-      createdByUserId: user.id,
-      createdAt: new Date().toISOString(),
-    };
-
-    addTicket(ticket);
-    addTicketActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "created", content: "Ocorrência registada pelo solicitante." });
-    setSuccess(true);
+    const selectedSector = sectorOptions.find((item) => item.departmentId === departmentId && item.name === sectorName.trim());
+    const sectorId = selectedSector?.id ?? (sectorName.trim() === (user.sectorName ?? "") ? user.sectorId : undefined);
+    setIsSaving(true);
     setError("");
-    setTitle("");
-    setDescription("");
-    setCategory("");
-    setEquipmentType("");
-    setEquipmentBrand("");
-    setEquipmentModel("");
-    setEquipmentIdentifier("");
-    setLocation("");
+    try {
+      await createTicket({
+        title: title.trim(), description: description.trim(), category, departmentId,
+        sectorId, sectorName: sectorName.trim() || undefined, equipmentType: equipmentType || undefined,
+        equipmentBrand: equipmentBrand.trim() || undefined,
+        equipmentModel: equipmentModel.trim() || undefined,
+        equipmentIdentifier: equipmentIdentifier.trim() || undefined,
+        location: location.trim(),
+      });
+      setSuccess(true);
+      setTitle(""); setDescription(""); setCategory(""); setEquipmentType("");
+      setEquipmentBrand(""); setEquipmentModel(""); setEquipmentIdentifier(""); setLocation("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível registar a ocorrência.");
+    } finally {
+      setIsSaving(false);
+    }
   }
-
   if (success) {
     return (
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
@@ -206,9 +207,9 @@ export function NewTicketForm() {
 
       {error && <DismissibleAlert message={error} onDismiss={() => setError("")} variant="error" />}
 
-      <Button type="submit" className="h-11 w-full gap-2 bg-sky-500 text-white hover:bg-sky-600 sm:w-auto">
+      <Button type="submit" disabled={isSaving} className="h-11 w-full gap-2 bg-sky-500 text-white hover:bg-sky-600 sm:w-auto">
         <Send className="size-4" />
-        Registar ocorrência
+        {isSaving ? "A registar…" : "Registar ocorrência"}
       </Button>
       <p className="text-xs text-muted-foreground">* Campos obrigatórios. A prioridade será definida pela equipa de TI após a análise.</p>
     </form>

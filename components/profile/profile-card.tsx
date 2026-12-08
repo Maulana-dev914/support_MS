@@ -49,8 +49,8 @@ export function ProfileCard({ required }: ProfileCardProps) {
 
   if (!user) return null;
 
-  const faculty = getFaculty(user.facultyId);
-  const department = getDepartment(user.departmentId);
+  const faculty = user.facultyName ? { name: user.facultyName } : getFaculty(user.facultyId);
+  const department = user.departmentName ? { name: user.departmentName } : getDepartment(user.departmentId);
   const initials = user.name
     .split(" ")
     .map((n) => n[0])
@@ -64,11 +64,11 @@ export function ProfileCard({ required }: ProfileCardProps) {
     router.push(getSettingsPath(user.role));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
     setError("");
-    const result = updateProfile({
+    const result = await updateProfile({
       name: name.trim(),
       phone: phone.trim(),
       jobTitle: jobTitle.trim(),

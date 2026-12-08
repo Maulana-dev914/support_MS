@@ -75,3 +75,15 @@ GITHUB_PAGES=true NEXT_PUBLIC_BASE_PATH=/support_MS npm run build
 ## Contribuição e segurança
 
 Não colocar credenciais, passwords, tokens ou dados reais no repositório. Reportar vulnerabilidades de forma privada ao responsável pelo projecto. A versão de produção só deverá ser disponibilizada após implementação e validação do backend e dos controlos de segurança.
+
+
+## Ligação ao backend real
+
+O frontend suporta dois modos separados:
+
+- **Demonstração:** deixe `NEXT_PUBLIC_SUPPORT_MS_API_URL` vazio. Os dados ficam no navegador e não são partilhados.
+- **API real:** defina `NEXT_PUBLIC_SUPPORT_MS_API_URL` com a URL base do backend, sem acrescentar `/api/v1`. O frontend passa a autenticar e a consultar os dados no servidor; não mistura tickets reais com a demonstração.
+
+Para GitHub Pages, configure a variável de repositório `SUPPORT_MS_API_URL` em Settings → Secrets and variables → Actions → Variables. É uma URL pública, não um segredo. O workflow de publicação injeta-a durante a compilação. Não a configure enquanto a API ainda não estiver alojada e acessível por HTTPS.
+
+Os access e refresh tokens são mantidos apenas em memória no browser, nunca em localStorage. Por isso, ao actualizar a página, o utilizador terá de iniciar sessão novamente. A recuperação de palavra-passe e MFA ainda não estão disponíveis no backend.

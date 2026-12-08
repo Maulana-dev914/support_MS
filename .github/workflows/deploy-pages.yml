@@ -40,6 +40,7 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_BASE_PATH: "/support_MS"
+          NEXT_PUBLIC_SUPPORT_MS_API_URL: ${{ vars.SUPPORT_MS_API_URL }}
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

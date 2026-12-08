@@ -26,6 +26,9 @@ export interface Login1Props {
   onPasswordChange: (value: string) => void;
   onSubmit: () => void;
   onGoogleClick: () => void;
+  showGoogleButton?: boolean;
+  showSignup?: boolean;
+  showForgotPassword?: boolean;
   error?: string;
   onErrorDismiss?: () => void;
   isLoading?: boolean;
@@ -46,6 +49,9 @@ export function Login1({
   onPasswordChange,
   onSubmit,
   onGoogleClick,
+  showGoogleButton = true,
+  showSignup = true,
+  showForgotPassword = true,
   error,
   onErrorDismiss,
   isLoading,
@@ -108,12 +114,12 @@ export function Login1({
                   <Label htmlFor="password" className="text-sm font-semibold">
                     Palavra-passe
                   </Label>
-                  <Link
+                  {showForgotPassword && <Link
                     href={forgotHref}
                     className="text-primary text-xs font-medium hover:underline"
                   >
                     Esqueci a minha palavra-passe
-                  </Link>
+                  </Link>}
                 </div>
                 <InputWithIcon
                   id="password"
@@ -141,7 +147,7 @@ export function Login1({
                 <Button type="submit" className="h-11 w-full rounded-lg" disabled={isLoading}>
                   {isLoading ? "A entrar…" : buttonText}
                 </Button>
-                <Button
+                {showGoogleButton && <Button
                   type="button"
                   variant="outline"
                   className="h-11 w-full rounded-lg"
@@ -150,17 +156,17 @@ export function Login1({
                 >
                   <FcGoogle className="mr-2 size-5" />
                   Trocar conta Google
-                </Button>
+                </Button>}
               </div>
             </div>
           </form>
 
-          <p className="text-muted-foreground text-center text-sm">
+          {showSignup && <p className="text-muted-foreground text-center text-sm">
             {signupText}{" "}
             <Link href={signupHref} className="text-primary font-semibold hover:underline">
               Criar conta
             </Link>
-          </p>
+          </p>}
         </div>
       </div>
     </section>
