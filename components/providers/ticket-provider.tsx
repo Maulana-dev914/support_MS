@@ -115,10 +115,15 @@ export function TicketProvider({ children }: { children: React.ReactNode }) {
     if (changes.diagnosis?.trim() && changes.diagnosis.trim() !== (current?.diagnosis ?? "")) {
       await apiRequest("/api/v1/tickets/" + id + "/diagnosis", { method: "POST", body: JSON.stringify({ content: changes.diagnosis.trim() }) });
     }
+    const interventionChanged = Boolean(changes.intervention?.trim() && changes.intervention.trim() !== (current?.intervention ?? ""));
+    if (interventionChanged && changes.status !== "resolvido") {
+      await apiRequest("/api/v1/tickets/" + id + "/intervention", { method: "POST", body: JSON.stringify({ content: changes.intervention!.trim() }) });
+    }
     if (changes.status && changes.status !== current?.status) {
-      await apiRequest("/api/v1/tickets/" + id + "/status", { method: "PATCH", body: JSON.stringify({ status: changes.status, intervention: changes.intervention }) });
-    } else if (changes.intervention?.trim() && changes.intervention.trim() !== (current?.intervention ?? "")) {
-      throw new Error("A intervenção é registada ao actualizar o estado do ticket.");
+      await apiRequest("/api/v1/tickets/" + id + "/status", { method: "PATCH", body: JSON.stringify({
+        status: changes.status,
+        intervention: changes.status === "resolvido" ? (changes.intervention?.trim() || current?.intervention) : undefined,
+      }) });
     }
     await refresh();
   }, [isApiMode, refresh, tickets]);
