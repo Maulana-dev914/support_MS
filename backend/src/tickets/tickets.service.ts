@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ForbiddenException, Injectable, NotFoundException,
+  BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException,
 } from "@nestjs/common";
 import { Prisma, TicketActivityType, TicketPriority, TicketStatus, UserRole } from "@prisma/client";
 import { randomBytes } from "node:crypto";
@@ -126,36 +126,67 @@ export class TicketsService {
   }
 
   async updatePriority(actor: AuthenticatedUser, id: string, priority: TicketPriority) {
-    const ticket = await this.prisma.ticket.findUnique({ where: { id } });
-    if (!ticket) throw new NotFoundException("Ticket não encontrado.");
-    const updated = await this.prisma.ticket.update({ where: { id }, data: { priority } });
-    await this.prisma.$transaction([
-      this.prisma.ticketActivity.create({ data: { ticketId: id, authorId: actor.id, type: TicketActivityType.priority, content: "Prioridade alterada para " + priority + "." } }),
-      this.prisma.auditLog.create({ data: { actorId: actor.id, action: "ticket.priority_changed", entityType: "ticket", entityId: id, beforeData: { priority: ticket.priority }, afterData: { priority } } }),
-    ]);
-    return updated;
+    return this.prisma.$transaction(async (tx) => {
+      const ticket = await tx.ticket.findUnique({ where: { id } });
+      if (!ticket) throw new NotFoundException("Ticket não encontrado.");
+      const updated = await tx.ticket.update({ where: { id }, data: { priority } });
+      await tx.ticketActivity.create({
+        data: { ticketId: id, authorId: actor.id, type: TicketActivityType.priority, content: "Prioridade alterada para " + priority + "." },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id, action: "ticket.priority_changed", entityType: "ticket", entityId: id,
+          beforeData: { priority: ticket.priority }, afterData: { priority },
+        },
+      });
+      return updated;
+    });
   }
 
   async assign(actor: AuthenticatedUser, id: string, operatorId: string) {
-    const ticket = await this.prisma.ticket.findUnique({ where: { id } });
-    if (!ticket) throw new NotFoundException("Ticket não encontrado.");
-    return this.prisma.$transaction(async (tx) => {
-      const operator = await tx.user.findFirst({
-        where: { id: operatorId, role: UserRole.operator, accountStatus: "active" },
-        include: { operatorProfile: true },
-      });
-      if (!operator || !operator.operatorProfile || operator.operatorProfile.availability === "unavailable") {
-        throw new BadRequestException("Técnico inexistente, inactivo ou indisponível.");
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const ticket = await tx.ticket.findUnique({ where: { id } });
+        if (!ticket) throw new NotFoundException("Ticket não encontrado.");
+        if ([TicketStatus.resolvido, TicketStatus.fechado].includes(ticket.status)) {
+          throw new BadRequestException("Não é possível atribuir um ticket resolvido ou encerrado.");
+        }
+        const operator = await tx.user.findFirst({
+          where: { id: operatorId, role: UserRole.operator, accountStatus: "active" },
+          include: { operatorProfile: true },
+        });
+        if (!operator || !operator.operatorProfile || operator.operatorProfile.availability === "unavailable") {
+          throw new BadRequestException("Técnico inexistente, inactivo ou indisponível.");
+        }
+        const activeCount = await tx.ticket.count({
+          where: {
+            assignedOperatorId: operatorId,
+            id: { not: id },
+            status: { in: [TicketStatus.aberto, TicketStatus.pendente, TicketStatus.em_progresso] },
+          },
+        });
+        if (activeCount >= operator.operatorProfile.maxActiveTickets) {
+          throw new BadRequestException("O técnico atingiu o limite de tickets activos.");
+        }
+        const updated = await tx.ticket.update({ where: { id }, data: { assignedOperatorId: operatorId } });
+        await tx.ticketActivity.create({
+          data: { ticketId: id, authorId: actor.id, type: TicketActivityType.assignment, content: "Ticket atribuído a " + operator.name + "." },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: actor.id, action: "ticket.assigned", entityType: "ticket", entityId: id,
+            beforeData: { assignedOperatorId: ticket.assignedOperatorId },
+            afterData: { assignedOperatorId: operatorId },
+          },
+        });
+        return updated;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && error.code === "P2034") {
+        throw new ConflictException("A atribuição foi alterada em simultâneo. Actualize a fila e tente novamente.");
       }
-      const activeCount = await tx.ticket.count({
-        where: { assignedOperatorId: operatorId, id: { not: id }, status: { in: [TicketStatus.aberto, TicketStatus.pendente, TicketStatus.em_progresso] } },
-      });
-      if (activeCount >= operator.operatorProfile.maxActiveTickets) throw new BadRequestException("O técnico atingiu o limite de tickets activos.");
-      const updated = await tx.ticket.update({ where: { id }, data: { assignedOperatorId: operatorId } });
-      await tx.ticketActivity.create({ data: { ticketId: id, authorId: actor.id, type: TicketActivityType.assignment, content: "Ticket atribuído a " + operator.name + "." } });
-      await tx.auditLog.create({ data: { actorId: actor.id, action: "ticket.assigned", entityType: "ticket", entityId: id, beforeData: { assignedOperatorId: ticket.assignedOperatorId }, afterData: { assignedOperatorId: operatorId } } });
-      return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      throw error;
+    }
   }
 
   async confirmResolution(user: AuthenticatedUser, id: string) {
