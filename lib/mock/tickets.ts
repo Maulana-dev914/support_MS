@@ -63,11 +63,28 @@ export function updateTicket(
   changes: Partial<Pick<Ticket, "priority" | "status" | "assignedToUserId" | "diagnosis" | "intervention">>
 ) {
   const tickets = loadTickets();
-  const next = tickets.map((ticket) =>
-    ticket.id === ticketId
-      ? { ...ticket, ...changes, updatedAt: new Date().toISOString() }
-      : ticket
-  );
+  const now = new Date().toISOString();
+  const next = tickets.map((ticket) => {
+    if (ticket.id !== ticketId) return ticket;
+    const nextStatus = changes.status ?? ticket.status;
+    const hasResponse = Boolean(ticket.firstResponseAt);
+    const hasResolution = Boolean(ticket.resolvedAt);
+    return {
+      ...ticket,
+      ...changes,
+      firstResponseAt: hasResponse
+        ? ticket.firstResponseAt
+        : nextStatus === "em_progresso" || nextStatus === "resolvido" || nextStatus === "fechado"
+          ? now
+          : ticket.firstResponseAt,
+      resolvedAt: hasResolution
+        ? ticket.resolvedAt
+        : nextStatus === "resolvido" || nextStatus === "fechado"
+          ? now
+          : ticket.resolvedAt,
+      updatedAt: now,
+    };
+  });
   saveTickets(next);
   return next;
 }
