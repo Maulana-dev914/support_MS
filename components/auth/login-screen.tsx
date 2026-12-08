@@ -51,7 +51,7 @@ export function LoginScreen() {
         institutionalEmails={institutionalEmails}
         showGoogleButton={!isApiMode}
         showSignup={!isApiMode}
-        showForgotPassword={!isApiMode}
+        showForgotPassword={true}
         onEmailChange={setEmail}
         onPasswordChange={setPassword}
         onSubmit={handleSubmit}
