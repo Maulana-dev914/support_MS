@@ -74,7 +74,7 @@ export function RegisterScreen() {
         <Card className="w-full max-w-md border-primary/20">
           <CardHeader className="items-center text-center">
             <Image
-              src="/support-ms-mark.svg"
+              src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/support-ms-mark.svg`}
               alt="Support_MS"
               width={222}
               height={225}
