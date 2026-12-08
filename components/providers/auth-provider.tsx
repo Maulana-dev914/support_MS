@@ -44,6 +44,7 @@ interface AuthContextValue {
   }) => { ok: boolean; error?: string };
   updateProfile: (data: Partial<User>) => { ok: boolean; error?: string };
   adminSaveUser: (updated: User) => { ok: boolean; error?: string };
+  managerSaveOperator: (updated: User) => { ok: boolean; error?: string };
   requestPasswordReset: (email: string) => { ok: boolean; error?: string; demoCode?: string };
   resetPassword: (data: {
     email: string;
@@ -242,6 +243,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, users, persistSession]
   );
 
+  const managerSaveOperator = useCallback(
+    (updated: User) => {
+      if (user?.role !== "manager") return { ok: false, error: "Apenas gestores podem gerir a equipa técnica." };
+      if (updated.role !== "operator") return { ok: false, error: "Só é permitido gerir contas de operador técnico." };
+      const normalizedEmail = updated.email.toLowerCase().trim();
+      if (users.some((item) => item.email.toLowerCase() === normalizedEmail && item.id !== updated.id)) {
+        return { ok: false, error: "Já existe uma conta com este e-mail." };
+      }
+      const nextUsers = upsertUser(users, { ...updated, email: normalizedEmail });
+      setUsers(nextUsers);
+      return { ok: true };
+    },
+    [user, users]
+  );
+
   const requestPasswordReset = useCallback(
     (email: string) => {
       const normalized = email.toLowerCase().trim();
@@ -305,6 +321,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       register,
       updateProfile,
       adminSaveUser,
+      managerSaveOperator,
       requestPasswordReset,
       resetPassword,
       pendingCode,
