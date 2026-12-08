@@ -5,7 +5,7 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { RolesGuard } from "../auth/roles.guard";
 import { Roles } from "../auth/roles.decorator";
 import { AuthenticatedUser } from "../auth/auth.types";
-import { AssignTicketDto, CreateActivityDto, CreateTicketDto, ListTicketsQueryDto, UpdateTicketStatusDto } from "./tickets.dto";
+import { AssignTicketDto, CreateActivityDto, CreateTicketDto, ListTicketsQueryDto, UpdatePriorityDto, UpdateTicketStatusDto } from "./tickets.dto";
 import { TicketsService } from "./tickets.service";
 @Controller("tickets")
 @UseGuards(AccessTokenGuard, RolesGuard)
@@ -25,7 +25,7 @@ export class TicketsController {
   updateStatus(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateTicketStatusDto) {
     return this.tickets.updateStatus(user, id, dto);
   }
-  @Patch(":id/assignment") @Roles(UserRole.manager, UserRole.admin)
+  @Patch(":id/priority") @Roles(UserRole.manager, UserRole.admin)\n  updatePriority(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdatePriorityDto) { return this.tickets.updatePriority(user, id, dto.priority); }\n  @Patch(":id/assignment") @Roles(UserRole.manager, UserRole.admin)
   assign(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: AssignTicketDto) {
     return this.tickets.assign(user, id, dto.operatorId);
   }
