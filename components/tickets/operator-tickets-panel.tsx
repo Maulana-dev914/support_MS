@@ -1,0 +1,61 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/components/providers/auth-provider";
+import { loadTickets, updateTicket } from "@/lib/mock/tickets";
+import { getDepartment } from "@/lib/mock/data";
+import type { Ticket, TicketStatus } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { DismissibleAlert } from "@/components/ui/dismissible-alert";
+
+type View = "assigned" | "pending" | "urgent" | "history";
+const labels: Record<TicketStatus,string> = { aberto:"Novo", pendente:"Pendente", em_progresso:"Em resolução", resolvido:"Resolvido", fechado:"Encerrado" };
+const statuses: TicketStatus[] = ["em_progresso","pendente","resolvido"];
+const input = "h-10 w-full rounded-lg border border-slate-200 bg-background px-3 text-sm dark:border-slate-700";
+const area = "min-h-24 w-full rounded-lg border border-slate-200 bg-background px-3 py-2 text-sm dark:border-slate-700";
+
+export function OperatorTicketsPanel({view="assigned"}:{view?:View}) {
+ const {user}=useAuth();
+ const [tickets,setTickets]=useState<Ticket[]>([]);
+ const [drafts,setDrafts]=useState<Record<string,{status:TicketStatus;diagnosis:string;intervention:string}>>({});
+ const [query,setQuery]=useState("");
+ const [message,setMessage]=useState("");
+ const refresh=()=>setTickets(loadTickets());
+ useEffect(()=>{refresh();},[]);
+ const assigned=useMemo(()=>tickets.filter(t=>t.assignedToUserId===user?.id),[tickets,user?.id]);
+ const visible=assigned.filter(t=>{
+  if(view==="pending"&&t.status!=="pendente")return false;
+  if(view==="urgent"&&t.priority!=="urgente")return false;
+  if(view==="history"&&t.status!=="resolvido"&&t.status!=="fechado")return false;
+  if(view==="assigned"&&(t.status==="resolvido"||t.status==="fechado"))return false;
+  const q=query.trim().toLowerCase();
+  return !q||[t.id,t.title,t.description,t.category??""].some(v=>v.toLowerCase().includes(q));
+ });
+ const title=view==="pending"?"Ocorrências pendentes":view==="urgent"?"Ocorrências críticas":view==="history"?"Histórico de resoluções":"As minhas ocorrências atribuídas";
+ const draft=(t:Ticket)=>drafts[t.id]??{status:t.status,diagnosis:t.diagnosis??"",intervention:t.intervention??""};
+ const change=(t:Ticket,p:Partial<ReturnType<typeof draft>>)=>setDrafts(s=>({...s,[t.id]:{...draft(t),...p}}));
+ function save(t:Ticket){
+  if(!user||t.assignedToUserId!==user.id){setMessage("Não tem autorização para actualizar esta ocorrência.");return;}
+  const d=draft(t);
+  if(d.status==="resolvido"&&!d.intervention.trim()){setMessage("Registe a solução antes de marcar como resolvido.");return;}
+  updateTicket(t.id,{status:d.status,diagnosis:d.diagnosis.trim()||undefined,intervention:d.intervention.trim()||undefined});
+  refresh();setMessage("Actualização guardada: "+t.id);
+ }
+ return <div className="space-y-5">
+  {message&&<DismissibleAlert message={message} onDismiss={()=>setMessage("")} variant="info"/>}
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-xl font-semibold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">Consulte e actualize apenas as ocorrências atribuídas à sua conta.</p></div><Button variant="outline" onClick={refresh} className="sm:w-auto">Actualizar lista</Button></div>
+  <input className={input} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar por código, assunto ou categoria…"/>
+  {!visible.length?<div className="rounded-xl border border-dashed p-8 text-center"><p className="font-medium">Nenhuma ocorrência nesta lista</p><p className="mt-1 text-sm text-muted-foreground">{!assigned.length?"O coordenador de TI ainda não atribuiu ocorrências à sua conta.":"Não existem resultados para esta pesquisa."}</p></div>:visible.map(t=>{
+   const d=draft(t);const dep=getDepartment(t.departmentId);
+   return <article key={t.id} className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
+    <div className="flex flex-wrap gap-2 text-xs"><b className="text-sky-700">{t.id}</b><span className="rounded-full bg-muted px-2 py-1">{labels[t.status]}</span><span className="rounded-full bg-amber-100 px-2 py-1 text-amber-900">Prioridade: {t.priority??"Por definir"}</span></div>
+    <div><h3 className="font-semibold">{t.title}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{t.description}</p><p className="mt-2 text-xs text-muted-foreground">{t.category??"Sem categoria"} · {dep?.name??"Departamento não identificado"}{t.sectorName?" · "+t.sectorName:""}{t.location?" · "+t.location:""}</p>{(t.equipmentType||t.equipmentIdentifier)&&<p className="mt-1 text-xs text-muted-foreground">Equipamento: {[t.equipmentType,t.equipmentBrand,t.equipmentModel,t.equipmentIdentifier].filter(Boolean).join(" · ")}</p>}</div>
+    {view==="history"?<div className="grid gap-3 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-2"><div><b>Diagnóstico</b><p className="mt-1 whitespace-pre-wrap text-muted-foreground">{t.diagnosis||"Não registado."}</p></div><div><b>Intervenção</b><p className="mt-1 whitespace-pre-wrap text-muted-foreground">{t.intervention||"Não registada."}</p></div></div>:<>
+     <label className="block space-y-1 text-sm"><span className="font-medium">Estado</span><select className={input} value={d.status} onChange={e=>change(t,{status:e.target.value as TicketStatus})}>{statuses.map(s=><option key={s} value={s}>{labels[s]}</option>)}</select></label>
+     <div className="grid gap-3 md:grid-cols-2"><label className="space-y-1 text-sm"><span className="font-medium">Diagnóstico técnico</span><textarea className={area} rows={3} value={d.diagnosis} onChange={e=>change(t,{diagnosis:e.target.value})} placeholder="Causa identificada e testes efectuados…"/></label><label className="space-y-1 text-sm"><span className="font-medium">Intervenção / solução</span><textarea className={area} rows={3} value={d.intervention} onChange={e=>change(t,{intervention:e.target.value})} placeholder="Acções realizadas e resultado…"/></label></div>
+     <div className="flex justify-end border-t pt-3"><Button onClick={()=>save(t)} className="sm:w-auto">Guardar actualização</Button></div>
+    </>}
+   </article>;
+  })}
+  <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">Demonstração local: os dados ficam guardados neste navegador. A segurança efectiva exige backend e validação de permissões no servidor.</p>
+ </div>;
+}
