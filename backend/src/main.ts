@@ -31,7 +31,8 @@ async function bootstrap() {
     transformOptions: { enableImplicitConversion: true },
   }));
 
-  const port = Number(process.env.PORT ?? 4000);\n  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT inválida.");
+  const port = Number(process.env.PORT ?? 4000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT inválida.");
   await app.listen(port, "0.0.0.0");
 }
 void bootstrap();
