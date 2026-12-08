@@ -224,6 +224,26 @@ export class TicketsService {
     }
   }
 
+  async unassign(actor: AuthenticatedUser, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const ticket = await tx.ticket.findUnique({ where: { id } });
+      if (!ticket) throw new NotFoundException("Ticket não encontrado.");
+      if ([TicketStatus.resolvido, TicketStatus.fechado].includes(ticket.status)) {
+        throw new BadRequestException("Não é possível alterar a atribuição de um ticket resolvido ou encerrado.");
+      }
+      if (!ticket.assignedOperatorId) return ticket;
+      const updated = await tx.ticket.update({ where: { id }, data: { assignedOperatorId: null } });
+      await tx.ticketActivity.create({
+        data: { ticketId: id, authorId: actor.id, type: TicketActivityType.assignment, content: "A atribuição do ticket foi removida." },
+      });
+      await tx.auditLog.create({
+        data: { actorId: actor.id, action: "ticket.unassigned", entityType: "ticket", entityId: id,
+          beforeData: { assignedOperatorId: ticket.assignedOperatorId }, afterData: { assignedOperatorId: null } },
+      });
+      return updated;
+    });
+  }
+
   async confirmResolution(user: AuthenticatedUser, id: string) {
     const ticket = await this.ensureAccess(user, id);
     if (ticket.requesterId !== user.id) throw new ForbiddenException();
