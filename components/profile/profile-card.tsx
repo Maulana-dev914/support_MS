@@ -49,8 +49,8 @@ export function ProfileCard({ required }: ProfileCardProps) {
 
   if (!user) return null;
 
-  const faculty = getFaculty(user.facultyId);
-  const department = getDepartment(user.departmentId);
+  const faculty = user.facultyName ? { name: user.facultyName } : getFaculty(user.facultyId);
+  const department = user.departmentName ? { name: user.departmentName } : getDepartment(user.departmentId);
   const initials = user.name
     .split(" ")
     .map((n) => n[0])
