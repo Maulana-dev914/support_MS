@@ -28,6 +28,7 @@ export interface User {
   role: UserRole;
   facultyId: string;
   departmentId: string;
+  sectorName?: string;
   phone?: string;
   jobTitle?: string;
   profileComplete: boolean;
@@ -38,10 +39,18 @@ export interface Ticket {
   title: string;
   description: string;
   status: TicketStatus;
-  /** Definida pelo Gestor do Sistema — null até aprovação */
+  /** Definida ou confirmada pela equipa de TI durante a triagem. */
   priority: TicketPriority | null;
+  /** Campos institucionais legados mantidos para compatibilidade com a demo actual. */
   facultyId: string;
   departmentId: string;
+  sectorName?: string;
+  category?: string;
+  equipmentType?: string;
+  equipmentBrand?: string;
+  equipmentModel?: string;
+  equipmentIdentifier?: string;
+  location?: string;
   createdByUserId: string;
   createdAt: string;
 }
