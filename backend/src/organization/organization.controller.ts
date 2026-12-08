@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common";
 import { UserRole } from "@prisma/client";
 import { AccessTokenGuard } from "../auth/access-token.guard";
 import { RolesGuard } from "../auth/roles.guard";
 import { Roles } from "../auth/roles.decorator";
-import { CreateDepartmentDto, CreateSectorDto, CreateUnitDto } from "./organization.dto";
+import { CreateDepartmentDto, CreateSectorDto, CreateUnitDto, UpdateDepartmentDto, UpdateSectorDto, UpdateUnitDto } from "./organization.dto";
 import { OrganizationService } from "./organization.service";
 @Controller("organization")
 @UseGuards(AccessTokenGuard, RolesGuard)
