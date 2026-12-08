@@ -30,7 +30,6 @@ const statuses: { value: TicketStatus; label: string }[] = [
   { value: "pendente", label: "Pendente" },
   { value: "em_progresso", label: "Em resolução" },
   { value: "resolvido", label: "Resolvido" },
-  { value: "fechado", label: "Encerrado" },
 ];
 
 const statusLabels: Record<TicketStatus, string> = {
@@ -94,6 +93,14 @@ export function ManagerTicketsPanel() {
       setMsg("Defina a prioridade antes de guardar a actualização.");
       return;
     }
+    if (draft.status === "resolvido" && !draft.intervention.trim()) {
+      setMsg("Registe a intervenção/solução antes de marcar a ocorrência como resolvida.");
+      return;
+    }
+    if (ticket.status === "fechado") {
+      setMsg("Ocorrências encerradas não podem ser alteradas pela triagem. O solicitante pode reabri-las.");
+      return;
+    }
     updateTicket(ticket.id, {
       priority: draft.priority,
       status: draft.status,
@@ -113,6 +120,7 @@ export function ManagerTicketsPanel() {
   }
 
   const visibleTickets = tickets.filter((ticket) => {
+    if (ticket.status === "fechado") return false;
     const query = search.trim().toLowerCase();
     const matchesSearch =
       !query ||
