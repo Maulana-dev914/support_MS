@@ -64,11 +64,11 @@ export function ProfileCard({ required }: ProfileCardProps) {
     router.push(getSettingsPath(user.role));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
     setError("");
-    const result = updateProfile({
+    const result = await updateProfile({
       name: name.trim(),
       phone: phone.trim(),
       jobTitle: jobTitle.trim(),
