@@ -18,6 +18,20 @@ permissions:
 jobs:
   validate-api:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: support_ms
+          POSTGRES_PASSWORD: local-only
+          POSTGRES_DB: support_ms
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U support_ms -d support_ms"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: backend
@@ -36,6 +50,10 @@ jobs:
           DATABASE_URL: postgresql://support_ms:local-only@localhost:5432/support_ms?schema=public
       - name: Generate Prisma client
         run: npx prisma generate
+      - name: Validate schema against PostgreSQL
+        run: npx prisma db push --skip-generate
+        env:
+          DATABASE_URL: postgresql://support_ms:local-only@localhost:5432/support_ms?schema=public
       - name: Dependency security report
         run: |
           npm audit --json > audit-report.json || true
