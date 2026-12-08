@@ -10,3 +10,10 @@ export class BootstrapAdminDto extends LoginDto {
   @IsString() @MinLength(24) @MaxLength(256) bootstrapSecret!: string;
   @IsString() @MinLength(2) @MaxLength(120) name!: string;
 }
+export class PasswordResetRequestDto {
+  @IsEmail() @MaxLength(254) email!: string;
+}
+export class PasswordResetConfirmDto {
+  @IsString() @MinLength(32) @MaxLength(128) token!: string;
+  @IsString() @MinLength(12) @MaxLength(128) password!: string;
+}
