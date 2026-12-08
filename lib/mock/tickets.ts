@@ -54,9 +54,18 @@ export function addTicket(ticket: Ticket) {
 }
 
 export function updateTicketPriority(ticketId: string, priority: TicketPriority) {
+  return updateTicket(ticketId, { priority });
+}
+
+export function updateTicket(
+  ticketId: string,
+  changes: Partial<Pick<Ticket, "priority" | "status" | "assignedToUserId" | "diagnosis" | "intervention">>
+) {
   const tickets = loadTickets();
-  const next = tickets.map((t) =>
-    t.id === ticketId ? { ...t, priority } : t
+  const next = tickets.map((ticket) =>
+    ticket.id === ticketId
+      ? { ...ticket, ...changes, updatedAt: new Date().toISOString() }
+      : ticket
   );
   saveTickets(next);
   return next;
