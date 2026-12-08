@@ -166,5 +166,12 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     expect(details.body.diagnosis).toContain("Diagnóstico");
     expect(details.body.intervention).toContain("Adaptador");
     expect(details.body.activities.length).toBeGreaterThanOrEqual(6);
+
+    const report = await request("/reports/summary?category=Networks%20and%20Internet", {
+      headers: bearer(adminToken),
+    });
+    expect(report.response.status).toBe(200);
+    expect(report.body.totals.total).toBe(1);
+    expect(report.body.byCategory).toEqual([{ category: "Networks and Internet", count: 1 }]);
   }, 60000);
 });
