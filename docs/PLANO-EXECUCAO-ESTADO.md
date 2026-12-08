@@ -32,7 +32,7 @@
 | Utilizadores e estrutura institucional | Gestão demonstrativa local |
 | Backend/API | Módulos NestJS iniciais para autenticação, utilizadores, estrutura, tickets, actividades, SLA, relatórios, conhecimento e health; CI valida com PostgreSQL efémero |
 | PostgreSQL e migrações | Migrações Prisma versionadas e aplicadas pelo CI numa base efémera; falta provisionar PostgreSQL persistente para produção |
-| Autenticação Argon2id, sessões rotativas, RBAC e autorização por propriedade | Implementação inicial no backend; recuperação de palavra-passe por token único; falta revisão independente e arquitectura final de sessão do browser |
+| Autenticação Argon2id, sessões rotativas, RBAC e autorização por propriedade | Implementação inicial no backend; fluxo de recuperação por token integrado no frontend; falta revisão independente e arquitectura final de sessão do browser |
 | Notificações e e-mail | Eventos de tickets e recuperação implementados no backend; entrega depende de Resend/domínio verificado; sem fila persistente/reenvio |
 | Auditoria centralizada | Por implementar |
 | Anexos privados | Por implementar |
