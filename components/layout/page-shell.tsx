@@ -12,12 +12,11 @@ export function PageShell({ children }: PageShellProps) {
           <CardHeader>
             <CardTitle className="text-base">Em desenvolvimento</CardTitle>
             <CardDescription>
-              Esta secção faz parte da plataforma centralizada de suporte técnico
-              Tec Service.
+              Esta secção faz parte do Support_MS, sistema de gestão de incidentes informáticos.
             </CardDescription>
           </CardHeader>
           <CardContent className="text-muted-foreground text-sm">
-            Conteúdo mockado — pronto para integração com API.
+            Demonstração com dados fictícios — integração com API e base de dados centralizada prevista para a versão operacional.
           </CardContent>
         </Card>
       )}
