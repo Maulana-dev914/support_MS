@@ -24,7 +24,7 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
   beforeAll(async () => {
     process.env.SESSION_SECRET = "ci-session-secret-with-more-than-thirty-two-characters";
     process.env.BOOTSTRAP_ADMIN_SECRET = bootstrapSecret;
-    const instance = await NestFactory.create(AppModule, { logger: false });
+    const instance = await NestFactory.create(AppModule, { logger: ["error", "warn"] });
     instance.setGlobalPrefix("api/v1", {
       exclude: [
         { path: "health", method: RequestMethod.ALL },
@@ -52,7 +52,7 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
       method: "POST",
       body: JSON.stringify({ name: "CI Administrator", email: adminEmail, password, bootstrapSecret }),
     });
-    expect(bootstrap.response.status).toBe(201);
+    expect(bootstrap.response.status).toBe(201); // bootstrap.body is included in Jest diagnostics on failure
     const adminToken = bootstrap.body.accessToken as string;
     expect(adminToken).toBeTruthy();
 
