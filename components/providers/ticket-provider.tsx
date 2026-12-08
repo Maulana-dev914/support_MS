@@ -10,7 +10,7 @@ type RawTicket = {
   id: string; ticketNumber: string; title: string; description?: string; status: Ticket["status"];
   priority: Ticket["priority"]; createdAt: string; updatedAt?: string; requesterId?: string;
   requester?: { id: string }; assignedOperatorId?: string; assignedOperator?: { id: string };
-  departmentId?: string; department?: { id: string; organizationalUnit?: { id: string } };
+  departmentId?: string; department?: { id: string; name: string; organizationalUnit?: { id: string } };
   sectorId?: string; sectorName?: string; sector?: { id: string; name: string }; category?: string; location?: string;
   equipmentType?: string; equipmentBrand?: string; equipmentModel?: string; equipmentIdentifier?: string;
   diagnosis?: string; intervention?: string; firstResponseAt?: string; resolvedAt?: string;
