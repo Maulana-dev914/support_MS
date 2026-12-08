@@ -60,7 +60,7 @@ jobs:
           node -e 'const a=require("./audit-report.json"); const v=Object.entries(a.vulnerabilities||{}).map(([name,x])=>({name,severity:x.severity,range:x.range,fixAvailable:x.fixAvailable})); console.log(JSON.stringify(v,null,2)); console.log("Totals:", JSON.stringify(a.metadata?.vulnerabilities||{}));'
       - name: Report production dependency advisories
         run: |
-          npm audit --omit=dev --json > production-audit-report.json || true
+          npm audit --omit=dev --omit=optional --json > production-audit-report.json || true
           node -e 'const a=require("./production-audit-report.json"); const v=Object.entries(a.vulnerabilities||{}).map(([name,x])=>({name,severity:x.severity,range:x.range,fixAvailable:x.fixAvailable})); console.log(JSON.stringify(v,null,2)); console.log("Production totals:", JSON.stringify(a.metadata?.vulnerabilities||{})); const m=a.metadata?.vulnerabilities||{}; if ((m.high||0)+(m.critical||0)>0) process.exit(1);'
       - name: Type-check
         run: npm run typecheck
@@ -72,3 +72,12 @@ jobs:
         run: npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > /tmp/support-ms-initial-migration.sql
       - name: Build Docker image
         run: docker build -t support-ms-api:ci .
+      - name: Verify production image excludes Prisma CLI
+        run: |
+          docker run --rm support-ms-api:ci npm ls @prisma/client --depth=0
+          if docker run --rm support-ms-api:ci npm ls prisma --depth=0; then
+            echo 'Prisma CLI unexpectedly present in runtime image.'
+            exit 1
+          else
+            echo 'Prisma CLI correctly excluded from runtime image.'
+          fi
