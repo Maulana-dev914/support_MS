@@ -1,32 +1,20 @@
 {
-  "name": "Tec Service — Gestão de Suporte (Demonstração)",
-  "short_name": "Tec Service Demo",
+  "name": "Support_MS — Gestão de Suporte Informático",
+  "short_name": "Support_MS",
   "start_url": "./login/",
   "display": "standalone",
-  "background_color": "#E3F2FD",
-  "theme_color": "#7EC8E3",
+  "background_color": "#f5f7fb",
+  "theme_color": "#243a58",
   "orientation": "portrait-primary",
   "scope": "./",
   "lang": "pt",
-  "description": "Demonstração interactiva com dados fictícios — Tec Service",
+  "description": "Plataforma de gestão de ocorrências, assistência técnica e serviços de TI.",
   "icons": [
     {
-      "src": "./tec-icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./tec-icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./tec-icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
+      "src": "./support-ms-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }
