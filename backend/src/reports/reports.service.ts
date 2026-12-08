@@ -12,7 +12,9 @@ export class ReportsService {
     if (start && end && start > end) throw new BadRequestException("A data inicial deve anteceder a data final.");
     const createdAt = { ...(start ? { gte: start } : {}), ...(end ? { lte: end } : {}) };
     const where = (start || end) ? { createdAt } : {};
-    const [total, byStatus, byPriority, byDepartment, byOperator, resolved, closed, open] = await Promise.all([
+    const now = new Date();
+    const atRiskUntil = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+    const [total, byStatus, byPriority, byDepartment, byOperator, resolved, closed, open, slaAtRiskTickets] = await Promise.all([
       this.prisma.ticket.count({ where }),
       this.prisma.ticket.groupBy({ by: ["status"], where, _count: { _all: true } }),
       this.prisma.ticket.groupBy({ by: ["priority"], where, _count: { _all: true } }),
@@ -21,6 +23,16 @@ export class ReportsService {
       this.prisma.ticket.count({ where: { ...where, resolvedAt: { not: null } } }),
       this.prisma.ticket.count({ where: { ...where, closedAt: { not: null } } }),
       this.prisma.ticket.count({ where: { ...where, status: { in: ["aberto", "pendente", "em_progresso"] } } }),
+      this.prisma.ticketSla.findMany({
+        where: {
+          ticket: { status: { in: ["aberto", "pendente", "em_progresso"] }, ...(start || end ? { createdAt } : {}) },
+          OR: [
+            { responseMetAt: null, responseDueAt: { lte: atRiskUntil } },
+            { resolutionMetAt: null, resolutionDueAt: { lte: atRiskUntil } },
+          ],
+        },
+        select: { ticketId: true }, distinct: ["ticketId"],
+      }),
     ]);
     const departmentIds = byDepartment.map((x) => x.departmentId);
     const operatorIds = byOperator.map((x) => x.assignedOperatorId).filter((x): x is string => Boolean(x));
@@ -30,7 +42,7 @@ export class ReportsService {
     ]);
     return {
       generatedAt: new Date().toISOString(), period: { from: start?.toISOString() ?? null, to: end?.toISOString() ?? null },
-      totals: { total, open, resolved, closed },
+      totals: { total, open, resolved, closed, slaAtRisk: slaAtRiskTickets.length },
       byStatus: byStatus.map((x) => ({ status: x.status, count: x._count._all })),
       byPriority: byPriority.map((x) => ({ priority: x.priority, count: x._count._all })),
       byDepartment: byDepartment.map((x) => ({ departmentId: x.departmentId, department: departments.find((d) => d.id === x.departmentId)?.name ?? "Departamento", count: x._count._all })),
