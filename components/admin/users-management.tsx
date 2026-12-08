@@ -268,7 +268,7 @@ export function UsersManagement() {
       </Card>
 
       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
-        <strong className="text-foreground">Modo de demonstração:</strong> os dados são guardados apenas no armazenamento local deste navegador. As permissões e a autenticação precisam de validação no servidor antes de utilização em produção.
+        {!isApiMode&&<><strong className="text-foreground">Modo de demonstração:</strong> os dados são guardados apenas no armazenamento local deste navegador.</>}
       </div>
 
       {showForm && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowForm(false); }}>
