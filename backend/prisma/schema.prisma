@@ -70,6 +70,7 @@ model User {
   accountStatus     AccountStatus   @default(pending) @map("account_status")
   departmentId      String?         @db.Uuid @map("department_id")
   sectorId          String?         @db.Uuid @map("sector_id")
+  sectorName        String?         @map("sector_name")
   phone             String?
   jobTitle          String?         @map("job_title")
   lastLoginAt       DateTime?       @map("last_login_at")
