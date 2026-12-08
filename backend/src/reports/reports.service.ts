@@ -5,7 +5,7 @@ export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
   async summary(from?: string, to?: string) {
     const start = from ? new Date(from) : undefined;
-    const end = to ? new Date(to) : undefined;
+    const end = to ? new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(to) ? `${to}T23:59:59.999Z` : to) : undefined;
     if ((start && Number.isNaN(start.getTime())) || (end && Number.isNaN(end.getTime()))) {
       throw new BadRequestException("Intervalo de datas inválido.");
     }
