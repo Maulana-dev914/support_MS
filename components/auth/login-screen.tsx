@@ -33,7 +33,7 @@ export function LoginScreen() {
     setLoading(true);
     setError("");
     if (!email.trim()) {
-      setError("Seleccione ou introduza o seu e-mail Tec Service.");
+      setError("Seleccione ou introduza o e-mail institucional associado à sua conta.");
       setLoading(false);
       return;
     }
@@ -45,7 +45,7 @@ export function LoginScreen() {
   return (
     <>
       <Login1
-        logoSrc={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/tec-logo.png`}
+        logoSrc={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/support-ms-mark.svg`}
         email={email}
         password={password}
         institutionalEmails={institutionalEmails}
