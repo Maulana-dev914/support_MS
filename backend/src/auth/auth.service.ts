@@ -3,12 +3,13 @@ import { UserRole } from "@prisma/client";
 import * as argon2 from "argon2";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { PrismaService } from "../prisma/prisma.service";
+import { MailService } from "../mail/mail.service";
 import { BootstrapAdminDto, LoginDto } from "./dto";
 const ACCESS_TTL_SECONDS = 600;
-const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;\nconst PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly mail: MailService) {}
   private secret(): string {
     const secret = process.env.SESSION_SECRET;
     if (!secret || secret.length < 32) throw new Error("SESSION_SECRET deve ter pelo menos 32 caracteres.");
@@ -108,6 +109,63 @@ export class AuthService {
       refreshTokenExpiresIn: Math.floor(REFRESH_TTL_MS / 1000), tokenType: "Bearer",
     };
   }
+  async requestPasswordReset(emailInput: string) {
+    const email = emailInput.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, accountStatus: true },
+    });
+    if (user && user.accountStatus === "active") {
+      const token = randomBytes(32).toString("base64url");
+      const now = new Date();
+      await this.prisma.$transaction(async (tx) => {
+        await tx.passwordResetToken.updateMany({
+          where: { userId: user.id, usedAt: null },
+          data: { usedAt: now },
+        });
+        await tx.passwordResetToken.create({
+          data: { userId: user.id, tokenHash: this.hashToken(token), expiresAt: new Date(now.getTime() + PASSWORD_RESET_TTL_MS) },
+        });
+      });
+      const frontendUrl = process.env.FRONTEND_URL?.replace(/\\/+$/, "");
+      if (frontendUrl) {
+        await this.mail.sendPasswordReset(user.email, frontendUrl + "/reset-password?token=" + encodeURIComponent(token));
+      }
+    }
+    return { message: "Se a conta estiver activa e o envio de e-mail configurado, receberá instruções para redefinir a palavra-passe." };
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    const tokenHash = this.hashToken(token);
+    const reset = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+      include: { user: { select: { id: true, accountStatus: true } } },
+    });
+    const now = new Date();
+    if (!reset || reset.usedAt || reset.expiresAt <= now || reset.user.accountStatus !== "active") {
+      throw new UnauthorizedException("Link de recuperação inválido ou expirado.");
+    }
+    const passwordHash = await argon2.hash(newPassword, {
+      type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1,
+    });
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: { id: reset.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) throw new UnauthorizedException("Link de recuperação inválido ou expirado.");
+      await tx.user.update({ where: { id: reset.user.id }, data: { passwordHash } });
+      await tx.session.updateMany({
+        where: { userId: reset.user.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.auditLog.create({
+        data: { actorId: reset.user.id, action: "auth.password_reset", entityType: "user", entityId: reset.user.id },
+      });
+    });
+    return { success: true, message: "Palavra-passe actualizada. Inicie sessão novamente." };
+  }
+
   async logout(userId: string, sessionId: string) {
     await this.prisma.session.updateMany({ where: { id: sessionId, userId, revokedAt: null }, data: { revokedAt: new Date() } });
     return { success: true };
