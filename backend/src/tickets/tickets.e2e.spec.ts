@@ -166,6 +166,12 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     expect(ticketSla.body.configured).toBe(true);
     expect(ticketSla.body.policy.businessCalendarId).toBe(calendar.body.id);
 
+    const comment = await request("/tickets/" + ticketId + "/activities", {
+      method: "POST", headers: bearer(requesterSession.body.accessToken),
+      body: JSON.stringify({ content: "O problema continua após reiniciar o equipamento." }),
+    });
+    expect(comment.response.status).toBe(201);
+
     const forbidden = await request("/tickets/" + ticketId, { headers: bearer(otherSession.body.accessToken) });
     expect(forbidden.response.status).toBe(403);
 
