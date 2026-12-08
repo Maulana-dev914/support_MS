@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DismissibleAlert } from "@/components/ui/dismissible-alert";
 import { useAuth } from "@/components/providers/auth-provider";
-import { addTicket } from "@/lib/mock/tickets";
+import { addTicket, addTicketActivity } from "@/lib/mock/tickets";
 import { departments } from "@/lib/mock/data";
 import type { Ticket } from "@/lib/types";
 
@@ -84,7 +84,7 @@ export function NewTicketForm() {
       createdAt: new Date().toISOString(),
     };
 
-    addTicket(ticket);
+    addTicket(ticket);\n    addTicketActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "created", content: "Ocorrência registada pelo solicitante." });
     setSuccess(true);
     setError("");
     setTitle("");
