@@ -9,7 +9,7 @@ import { getPostLoginPath } from "@/lib/mock/data";
 
 export function LoginScreen() {
   const router = useRouter();
-  const { user, isLoading, login, institutionalEmails } = useAuth();
+  const { user, isLoading, login, institutionalEmails, isApiMode } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -49,6 +49,9 @@ export function LoginScreen() {
         email={email}
         password={password}
         institutionalEmails={institutionalEmails}
+        showGoogleButton={!isApiMode}
+        showSignup={!isApiMode}
+        showForgotPassword={!isApiMode}
         onEmailChange={setEmail}
         onPasswordChange={setPassword}
         onSubmit={handleSubmit}
@@ -57,11 +60,11 @@ export function LoginScreen() {
         onErrorDismiss={() => setError("")}
         isLoading={loading}
       />
-      <GoogleAccountPicker
+      {!isApiMode && <GoogleAccountPicker
         open={googleOpen}
         onOpenChange={setGoogleOpen}
         onSelect={handleGoogleSelect}
-      />
+      />}
     </>
   );
 }
