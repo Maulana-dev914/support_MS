@@ -1,5 +1,5 @@
-import { PageShell } from "@/components/layout/page-shell";
+import { UsersManagement } from "@/components/admin/users-management";
 
 export default function Page() {
-  return <PageShell />;
+  return <UsersManagement />;
 }
