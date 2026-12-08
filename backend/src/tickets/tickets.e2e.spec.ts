@@ -142,6 +142,11 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     });
     expect(ticketResponse.response.status).toBe(201);
     const ticketId = ticketResponse.body.id as string;
+    const priority = await request("/tickets/" + ticketId + "/priority", {
+      method: "PATCH", headers: bearer(adminToken),
+      body: JSON.stringify({ priority: "alta" }),
+    });
+    expect(priority.response.status).toBe(200);
     const ticketSla = await request("/sla/tickets/" + ticketId, { headers: bearer(requesterSession.body.accessToken) });
     expect(ticketSla.response.status).toBe(200);
     expect(ticketSla.body.configured).toBe(true);
