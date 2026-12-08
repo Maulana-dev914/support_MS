@@ -50,8 +50,12 @@ jobs:
           DATABASE_URL: postgresql://support_ms:local-only@localhost:5432/support_ms?schema=public
       - name: Generate Prisma client
         run: npx prisma generate
-      - name: Validate schema against PostgreSQL
-        run: npx prisma db push --skip-generate
+      - name: Apply versioned migrations to PostgreSQL
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://support_ms:local-only@localhost:5432/support_ms?schema=public
+      - name: Verify migration status
+        run: npx prisma migrate status
         env:
           DATABASE_URL: postgresql://support_ms:local-only@localhost:5432/support_ms?schema=public
       - name: Dependency security report
@@ -68,10 +72,6 @@ jobs:
         run: npm test
       - name: Build API
         run: npm run build
-      - name: Generate migration SQL preview
-        run: npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > /tmp/support-ms-initial-migration.sql
-      - name: Print generated initial migration SQL for review
-        run: cat /tmp/support-ms-initial-migration.sql
       - name: Build Docker image
         run: docker build -t support-ms-api:ci .
       - name: Verify production image excludes Prisma CLI
