@@ -159,12 +159,8 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
   async function publishKnowledgeArticle(id: string) {
     try {
       await apiRequest("/api/v1/knowledge/" + id, { method: "PATCH", body: JSON.stringify({ status: "published" }) });
-      const rows = await apiRequest<Array<{ id: string; title: string; summary: string; category: string; body: string; status: string }>>("/api/v1/knowledge");
-      setKnowledgeArticles(rows.map((row) => ({
-        id: row.id, title: row.title, summary: row.summary, category: row.category,
-        level: row.status === "published" ? "Publicado" : "Rascunho",
-        steps: row.body.split(/\r?\n+/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean),
-      })));
+      const rows = await apiRequest<KnowledgeApiArticle[]>("/api/v1/knowledge");
+      setKnowledgeArticles(mapKnowledgeRows(rows));
       setNotice("Artigo publicado na base de conhecimento.");
     } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível publicar o artigo."); }
   }
