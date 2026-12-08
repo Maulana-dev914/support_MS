@@ -4,7 +4,7 @@ Backend independente do frontend estático do Support_MS. A API está sob o pref
 
 ## Estado
 
-**Implementação funcional inicial, ainda não aprovada para produção.** Inclui autenticação com Argon2id, access tokens assinados, sessões renováveis com tokens opacos armazenados apenas como hash, RBAC, autorização por propriedade dos tickets, gestão inicial de utilizadores, estrutura organizacional, fluxo de tickets, auditoria de operações críticas e rate limiting. Ainda faltam migrações aplicadas, PostgreSQL alojado, integração do frontend, anexos, notificações, SLA de calendário, testes de integração/E2E e revisão de segurança independente.
+**Implementação funcional inicial, ainda não aprovada para produção.** Inclui autenticação com Argon2id, access tokens assinados, sessões renováveis com tokens opacos armazenados apenas como hash, RBAC, autorização por propriedade dos tickets, gestão inicial de utilizadores, estrutura organizacional, fluxo de tickets, auditoria de operações críticas e rate limiting. Ainda faltam migrações aplicadas, PostgreSQL alojado, integração do frontend, anexos, notificações, testes de integração/E2E e revisão de segurança independente. A primeira versão da configuração SLA, calendários úteis, feriados e relatórios agregados já está implementada.
 
 ## Requisitos e configuração local
 
@@ -67,6 +67,22 @@ As respostas de login e refresh incluem access token (10 minutos) e refresh toke
 - `POST /api/v1/tickets/:id/confirm-resolution`: solicitante confirma encerramento.
 - `POST /api/v1/tickets/:id/reopen`: solicitante reabre ticket encerrado.
 
+### SLA e relatórios
+- `GET /api/v1/sla/policies`: políticas activas.
+- `POST /api/v1/sla/policies` e `PATCH /api/v1/sla/policies/:id`: administrador configura metas por prioridade.
+- `GET /api/v1/sla/calendars`: gestor/admin consulta calendários.
+- `POST /api/v1/sla/calendars`: administrador cria calendário com fuso horário IANA.
+- `POST /api/v1/sla/calendars/:id/hours`: administrador define horário semanal.
+- `POST /api/v1/sla/calendars/:id/holidays`: administrador regista feriado.
+- `GET /api/v1/sla/tickets/:id`: consulta cumprimento e incumprimento dos prazos, respeitando acesso ao ticket.
+- `GET /api/v1/reports/summary?from=...&to=...`: resumo por estado, prioridade, departamento e técnico (gestor/admin).
+
+### Base de conhecimento
+- `GET /api/v1/knowledge`: artigos publicados; autores consultam também os seus rascunhos; gestor/admin consultam todos.
+- `GET /api/v1/knowledge/:id`: detalhe com controlo de publicação.
+- `POST /api/v1/knowledge`: técnico, gestor ou administrador cria rascunho.
+- `PATCH /api/v1/knowledge/:id`: autor edita o próprio rascunho; gestor/admin podem publicar ou arquivar.
+
 ## Segurança implementada
 
 - Palavras-passe com Argon2id; nunca devolvidas pela API.
@@ -86,7 +102,7 @@ As respostas de login e refresh incluem access token (10 minutos) e refresh toke
 3. A estratégia final de sessão no browser depende da decisão de domínio próprio para frontend e API. Não colocar refresh tokens em localStorage.
 4. O rate limit actual é por processo; em produção deve ser complementado por limites no proxy/gateway ou armazenamento partilhado.
 5. O provisionamento inicial deve ser executado uma vez e o segredo removido imediatamente.
-6. Não há ainda recuperação de palavra-passe, MFA, anexos privados, e-mail, notificações, calendário SLA ou relatórios ligados ao banco.
+6. Não há ainda recuperação de palavra-passe, MFA, anexos privados, e-mail ou notificações. Os relatórios e SLA já consultam o banco, mas precisam de testes com PostgreSQL real.
 7. Os registos de auditoria são append-only na aplicação, mas a imutabilidade forte exige permissões/regras também na base de dados e política de retenção.
 8. A verificação de capacidade usa transacção Serializable; o tratamento de conflitos concorrentes e testes de carga devem ser validados contra PostgreSQL real.
 9. A API não deve receber dados institucionais reais até completar migrações, integração, testes de autorização, testes de segurança, backups e aceitação.
