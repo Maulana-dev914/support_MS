@@ -149,7 +149,8 @@ export class TicketsService {
       return await this.prisma.$transaction(async (tx) => {
         const ticket = await tx.ticket.findUnique({ where: { id } });
         if (!ticket) throw new NotFoundException("Ticket não encontrado.");
-        if ([TicketStatus.resolvido, TicketStatus.fechado].includes(ticket.status)) {
+        const nonAssignableStatuses: TicketStatus[] = [TicketStatus.resolvido, TicketStatus.fechado];
+        if (nonAssignableStatuses.includes(ticket.status)) {
           throw new BadRequestException("Não é possível atribuir um ticket resolvido ou encerrado.");
         }
         const operator = await tx.user.findFirst({
