@@ -12,6 +12,9 @@ import type { Ticket, TicketPriority } from "@/lib/types";
 
 type Target = { responseHours: number; resolutionHours: number };
 type Policies = Record<TicketPriority, Target>;
+type SlaCalendar = { id: string; name: string; timezone: string; hours: Array<{ weekday: number; startTime: string; endTime: string; active: boolean }>; holidays: Array<{ id: string; date: string; name: string }> };
+type CalendarHour = { startTime: string; endTime: string; active: boolean };
+const weekdays = [{ value: 1, label: "Segunda-feira" }, { value: 2, label: "Terça-feira" }, { value: 3, label: "Quarta-feira" }, { value: 4, label: "Quinta-feira" }, { value: 5, label: "Sexta-feira" }, { value: 6, label: "Sábado" }, { value: 0, label: "Domingo" }];
 type SlaState = "cumprido" | "em_risco" | "atrasado" | "pendente";
 const STORAGE_KEY = "support-ms-sla-policies";
 const defaults: Policies = {
@@ -63,6 +66,14 @@ export function SlaManagement() {
   const { isApiMode } = useAuth();
   const { tickets } = useTickets();
   const [policyIds, setPolicyIds] = useState<Partial<Record<TicketPriority, string>>>({});
+  const [policyCalendars, setPolicyCalendars] = useState<Partial<Record<TicketPriority, string>>>({});
+  const [calendars, setCalendars] = useState<SlaCalendar[]>([]);
+  const [selectedCalendarId, setSelectedCalendarId] = useState("");
+  const [calendarName, setCalendarName] = useState("");
+  const [calendarTimezone, setCalendarTimezone] = useState("Africa/Maputo");
+  const [calendarHours, setCalendarHours] = useState<Record<number, CalendarHour>>(() => Object.fromEntries(weekdays.map((day) => [day.value, { startTime: "09:00", endTime: "17:00", active: day.value >= 1 && day.value <= 5 }])));
+  const [holidayDate, setHolidayDate] = useState("");
+  const [holidayName, setHolidayName] = useState("");
   const [apiStates, setApiStates] = useState<Record<string, { response: SlaState; resolution: SlaState; responseDue: number; resolutionDue: number }>>({});
   const [policies, setPolicies] = useState<Policies>(defaults);
   const [filter, setFilter] = useState("todos");
@@ -79,7 +90,7 @@ export function SlaManagement() {
       return;
     }
     let active = true;
-    const policiesRequest = apiRequest<Array<{ id: string; priority: TicketPriority; responseTargetMinutes: number; resolutionTargetMinutes: number }>>("/api/v1/sla/policies");
+    const policiesRequest = apiRequest<Array<{ id: string; priority: TicketPriority; responseTargetMinutes: number; resolutionTargetMinutes: number; businessCalendarId?: string | null }>>("/api/v1/sla/policies");
     const statesRequest = Promise.all(tickets.map((ticket) =>
       apiRequest<Record<string, any>>("/api/v1/sla/tickets/" + ticket.id)
         .then((value) => ({ id: ticket.id, value }))
@@ -93,7 +104,9 @@ export function SlaManagement() {
         nextPolicies[row.priority] = { responseHours: row.responseTargetMinutes / 60, resolutionHours: row.resolutionTargetMinutes / 60 };
         ids[row.priority] = row.id;
       });
-      setPolicies(nextPolicies); setPolicyIds(ids);
+      const assignedCalendars: Partial<Record<TicketPriority, string>> = {};
+      rows.forEach((row) => { if (row.businessCalendarId) assignedCalendars[row.priority] = row.businessCalendarId; });
+      setPolicies(nextPolicies); setPolicyIds(ids); setPolicyCalendars(assignedCalendars);
       const mapped: Record<string, { response: SlaState; resolution: SlaState; responseDue: number; resolutionDue: number }> = {};
       states.forEach((entry: any) => {
         const value = entry.value;
@@ -127,6 +140,60 @@ export function SlaManagement() {
     const parsed = Number(value);
     if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 720) return;
     setPolicies((current) => ({ ...current, [priority]: { ...current[priority], [key]: parsed } }));
+  }
+  async function refreshCalendars() {
+    const rows = await apiRequest<SlaCalendar[]>("/api/v1/sla/calendars");
+    setCalendars(rows);
+    if (!selectedCalendarId && rows.length) setSelectedCalendarId(rows[0].id);
+  }
+  useEffect(() => {
+    if (!isApiMode) { setCalendars([]); return; }
+    let active = true;
+    void apiRequest<SlaCalendar[]>("/api/v1/sla/calendars")
+      .then((rows) => { if (active) { setCalendars(rows); if (rows.length) setSelectedCalendarId((current) => current || rows[0].id); } })
+      .catch((cause) => { if (active) setNotice(cause instanceof Error ? cause.message : "Não foi possível carregar os calendários SLA."); });
+    return () => { active = false; };
+  }, [isApiMode]);
+  const selectedCalendar = calendars.find((calendar) => calendar.id === selectedCalendarId);
+  useEffect(() => {
+    if (!selectedCalendar) return;
+    setCalendarHours(Object.fromEntries(weekdays.map((day) => {
+      const saved = selectedCalendar.hours.find((hour) => hour.weekday === day.value);
+      return [day.value, saved ? { startTime: saved.startTime, endTime: saved.endTime, active: saved.active } : { startTime: "09:00", endTime: "17:00", active: false }];
+    })));
+  }, [selectedCalendarId, calendars]);
+  async function createCalendar(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      const created = await apiRequest<SlaCalendar>("/api/v1/sla/calendars", { method: "POST", body: JSON.stringify({ name: calendarName.trim(), timezone: calendarTimezone.trim() }) });
+      await refreshCalendars();
+      setSelectedCalendarId(created.id);
+      setCalendarName("");
+      setNotice("Calendário criado.");
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível criar o calendário."); }
+  }
+  async function saveCalendarHours() {
+    if (!selectedCalendarId) return;
+    try {
+      await Promise.all(weekdays.map((day) => apiRequest("/api/v1/sla/calendars/" + selectedCalendarId + "/hours", {
+        method: "POST",
+        body: JSON.stringify({ weekday: day.value, ...calendarHours[day.value] }),
+      })));
+      await refreshCalendars();
+      setNotice("Horário semanal guardado.");
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível guardar o horário semanal."); }
+  }
+  async function addCalendarHoliday(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedCalendarId) return;
+    try {
+      await apiRequest("/api/v1/sla/calendars/" + selectedCalendarId + "/holidays", {
+        method: "POST", body: JSON.stringify({ date: holidayDate, name: holidayName.trim() }),
+      });
+      await refreshCalendars();
+      setHolidayDate(""); setHolidayName("");
+      setNotice("Feriado adicionado ao calendário.");
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível adicionar o feriado."); }
   }
   async function savePolicies() {
     if (!isApiMode) {
