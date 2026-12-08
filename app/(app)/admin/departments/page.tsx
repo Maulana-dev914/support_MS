@@ -1,5 +1,5 @@
-import { PageShell } from "@/components/layout/page-shell";
+import { InstitutionManagement } from "@/components/admin/institution-management";
 
 export default function Page() {
-  return <PageShell />;
+  return <InstitutionManagement initialTab="departments" />;
 }
