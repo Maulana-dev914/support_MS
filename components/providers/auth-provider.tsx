@@ -135,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const authenticated: User = {
             id: apiUser.id, name: apiUser.name, email: apiUser.email, password: "",
             role: apiUser.role, departmentId: apiUser.departmentId ?? "",
-            sectorName: apiUser.sectorName || undefined, facultyId: apiUser.facultyId ?? "",
+            sectorId: apiUser.sectorId || undefined, sectorName: apiUser.sectorName || undefined, facultyId: apiUser.facultyId ?? "",
             phone: apiUser.phone || undefined, jobTitle: apiUser.jobTitle || undefined,
             profileComplete: true, accountStatus: "active",
           };
