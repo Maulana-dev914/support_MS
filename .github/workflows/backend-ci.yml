@@ -46,3 +46,7 @@ jobs:
         run: npm test
       - name: Build API
         run: npm run build
+      - name: Generate migration SQL preview
+        run: npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > /tmp/support-ms-initial-migration.sql
+      - name: Build Docker image
+        run: docker build -t support-ms-api:ci .
