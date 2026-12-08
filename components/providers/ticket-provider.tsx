@@ -42,7 +42,7 @@ function mapTicket(raw: RawTicket): Ticket {
     status: raw.status, priority: raw.priority ?? null,
     facultyId: raw.department?.organizationalUnit?.id ?? "",
     departmentId: raw.department?.id ?? raw.departmentId ?? "",
-    sectorId: raw.sector?.id ?? raw.sectorId, sectorName: raw.sector?.name,
+    sectorId: raw.sector?.id ?? raw.sectorId, sectorName: raw.sector?.name ?? raw.sectorName,
     category: raw.category, equipmentType: raw.equipmentType, equipmentBrand: raw.equipmentBrand,
     equipmentModel: raw.equipmentModel, equipmentIdentifier: raw.equipmentIdentifier, location: raw.location,
     createdByUserId: raw.requester?.id ?? raw.requesterId ?? "", createdAt: raw.createdAt,
