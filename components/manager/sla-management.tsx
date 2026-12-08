@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock3, Save, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useTickets } from "@/components/providers/ticket-provider";
+import { apiRequest } from "@/lib/api/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { loadTickets } from "@/lib/mock/tickets";
 import type { Ticket, TicketPriority } from "@/lib/types";
 
 type Target = { responseHours: number; resolutionHours: number };
@@ -58,25 +60,58 @@ function statusClass(state: SlaState) {
 }
 
 export function SlaManagement() {
-  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const { isApiMode } = useAuth();
+  const { tickets } = useTickets();
+  const [policyIds, setPolicyIds] = useState<Partial<Record<TicketPriority, string>>>({});
+  const [apiStates, setApiStates] = useState<Record<string, { response: SlaState; resolution: SlaState; responseDue: number; resolutionDue: number }>>({});
   const [policies, setPolicies] = useState<Policies>(defaults);
   const [filter, setFilter] = useState("todos");
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(0);
 
   useEffect(() => {
-    setTickets(loadTickets());
     setNow(Date.now());
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Policies;
-        setPolicies({ ...defaults, ...parsed });
-      }
-    } catch { /* mantém os valores indicativos */ }
-  }, []);
+    if (!isApiMode) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) setPolicies({ ...defaults, ...(JSON.parse(raw) as Policies) });
+      } catch { /* mantém os valores indicativos */ }
+      return;
+    }
+    let active = true;
+    void Promise.all([
+      apiRequest<Array<{ id: string; priority: TicketPriority; responseTargetMinutes: number; resolutionTargetMinutes: number }>>("/api/v1/sla/policies"),
+      ...tickets.map((ticket) => apiRequest<Record<string, any>>("/api/v1/sla/tickets/" + ticket.id).then((value) => ({ id: ticket.id, value })).catch(() => ({ id: ticket.id, value: { configured: false } }))),
+    ]).then(([rows, ...states]) => {
+      if (!active) return;
+      const nextPolicies = { ...defaults };
+      const ids: Partial<Record<TicketPriority, string>> = {};
+      rows.forEach((row) => {
+        nextPolicies[row.priority] = { responseHours: row.responseTargetMinutes / 60, resolutionHours: row.resolutionTargetMinutes / 60 };
+        ids[row.priority] = row.id;
+      });
+      setPolicies(nextPolicies); setPolicyIds(ids);
+      const mapped: Record<string, { response: SlaState; resolution: SlaState; responseDue: number; resolutionDue: number }> = {};
+      states.forEach((entry: any) => {
+        const value = entry.value;
+        if (!value.configured) return;
+        const responseDue = new Date(value.responseDueAt).getTime();
+        const resolutionDue = new Date(value.resolutionDueAt).getTime();
+        const responseMet = value.responseMetAt ? new Date(value.responseMetAt).getTime() : null;
+        const resolutionMet = value.resolutionMetAt ? new Date(value.resolutionMetAt).getTime() : null;
+        const response: SlaState = responseMet !== null ? (responseMet <= responseDue ? "cumprido" : "atrasado") : now > responseDue ? "atrasado" : responseDue - now <= 2 * 3600000 ? "em_risco" : "cumprido";
+        const resolution: SlaState = resolutionMet !== null ? (resolutionMet <= resolutionDue ? "cumprido" : "atrasado") : now > resolutionDue ? "atrasado" : resolutionDue - now <= 2 * 3600000 ? "em_risco" : "cumprido";
+        mapped[entry.id] = { response, resolution, responseDue, resolutionDue };
+      });
+      setApiStates(mapped);
+    }).catch(() => { if (active) setNotice("Não foi possível carregar as políticas e os prazos SLA da API."); });
+    return () => { active = false; };
+  }, [isApiMode, tickets]);
 
-  const rows = useMemo(() => tickets.map((ticket) => ({ ticket, ...getState(ticket, policies, now) })), [tickets, policies, now]);
+  const rows = useMemo(() => tickets.map((ticket) => ({
+    ticket,
+    ...(isApiMode ? (apiStates[ticket.id] ?? { response: "pendente" as SlaState, resolution: "pendente" as SlaState, responseDue: 0, resolutionDue: 0 }) : getState(ticket, policies, now)),
+  })), [tickets, policies, now, isApiMode, apiStates]);
   const active = rows.filter((r) => !["resolvido", "fechado"].includes(r.ticket.status) && r.ticket.priority);
   const overdue = active.filter((r) => r.response === "atrasado" || r.resolution === "atrasado").length;
   const atRisk = active.filter((r) => r.response === "em_risco" || r.resolution === "em_risco").length;
@@ -90,15 +125,32 @@ export function SlaManagement() {
     if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 720) return;
     setPolicies((current) => ({ ...current, [priority]: { ...current[priority], [key]: parsed } }));
   }
-  function savePolicies() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(policies));
-    setNotice("Políticas SLA guardadas neste navegador.");
+  async function savePolicies() {
+    if (!isApiMode) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(policies));
+      setNotice("Políticas SLA guardadas neste navegador.");
+      return;
+    }
+    try {
+      for (const priority of ["urgente", "alta", "media", "baixa"] as TicketPriority[]) {
+        const payload = {
+          responseTargetMinutes: Math.round(policies[priority].responseHours * 60),
+          resolutionTargetMinutes: Math.round(policies[priority].resolutionHours * 60),
+        };
+        const id = policyIds[priority];
+        if (id) await apiRequest("/api/v1/sla/policies/" + id, { method: "PATCH", body: JSON.stringify(payload) });
+        else await apiRequest("/api/v1/sla/policies", { method: "POST", body: JSON.stringify({ priority, ...payload }) });
+      }
+      setNotice("Políticas SLA actualizadas no servidor.");
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : "Não foi possível guardar as políticas SLA.");
+    }
   }
 
   return <div className="space-y-5 pb-8">
     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
       <div><div className="flex items-center gap-2 text-sm text-muted-foreground"><Clock3 className="size-4" /> Qualidade de serviço</div><h1 className="mt-1 text-2xl font-semibold tracking-tight">Gestão de SLA</h1><p className="mt-1 text-sm text-muted-foreground">Defina metas de resposta e resolução e acompanhe os prazos das ocorrências.</p></div>
-      <Button onClick={savePolicies}><Save className="mr-2 size-4" />Guardar políticas</Button>
+      <Button onClick={() => void savePolicies()}><Save className="mr-2 size-4" />Guardar políticas</Button>
     </div>
     {notice && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm text-emerald-700">{notice}</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -109,11 +161,11 @@ export function SlaManagement() {
       {priorities.map((p) => <div key={p.value} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_1fr] sm:items-center"><p className="font-medium">{p.label}</p><label className="space-y-1 text-xs text-muted-foreground sm:text-sm"><span className="sm:hidden">Resposta (horas)</span><Input aria-label={"Resposta SLA " + p.label} type="number" min="0.01" max="720" step="0.25" className={field} value={policies[p.value].responseHours} onChange={(e) => updatePolicy(p.value, "responseHours", e.target.value)} /></label><label className="space-y-1 text-xs text-muted-foreground sm:text-sm"><span className="sm:hidden">Resolução (horas)</span><Input aria-label={"Resolução SLA " + p.label} type="number" min="0.01" max="720" step="0.25" className={field} value={policies[p.value].resolutionHours} onChange={(e) => updatePolicy(p.value, "resolutionHours", e.target.value)} /></label></div>)}
       <div className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><p>As metas são contadas a partir da data de criação do ticket. O estado de resposta só é confirmado quando existe registo de primeira resposta; o estado de resolução depende da data de resolução.</p></div>
     </CardContent></Card>
-    <Card><CardHeader className="gap-3"><div><CardTitle>Acompanhamento dos tickets</CardTitle><CardDescription>Estado dos prazos calculado com base nos registos disponíveis neste navegador.</CardDescription></div><select aria-label="Filtrar tickets SLA" className={field + " sm:max-w-xs"} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="todos">Todos os tickets</option><option value="atrasados">Com prazo ultrapassado</option><option value="risco">Em risco</option>{priorities.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></CardHeader><CardContent><div className="space-y-3">{visible.map(({ ticket, response, resolution, responseDue, resolutionDue }) => {
+    <Card><CardHeader className="gap-3"><div><CardTitle>Acompanhamento dos tickets</CardTitle><CardDescription>Estado dos prazos calculado pelo calendário e pelos registos da API.</CardDescription></div><select aria-label="Filtrar tickets SLA" className={field + " sm:max-w-xs"} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="todos">Todos os tickets</option><option value="atrasados">Com prazo ultrapassado</option><option value="risco">Em risco</option>{priorities.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></CardHeader><CardContent><div className="space-y-3">{visible.map(({ ticket, response, resolution, responseDue, resolutionDue }) => {
       const closed = ["resolvido", "fechado"].includes(ticket.status);
       return <article key={ticket.id} className="rounded-xl border p-4"><div className="flex flex-col justify-between gap-2 sm:flex-row"><div><p className="text-xs font-semibold text-primary">{ticket.id} · {ticket.priority ? priorities.find((p) => p.value === ticket.priority)?.label : "Prioridade por definir"}</p><h3 className="mt-1 font-semibold">{ticket.title}</h3><p className="mt-1 text-xs text-muted-foreground">Criado em {new Date(ticket.createdAt).toLocaleString("pt-PT")}</p></div><span className="h-fit rounded-full bg-muted px-2.5 py-1 text-xs">{closed ? "Concluído" : ticket.status === "em_progresso" ? "Em resolução" : ticket.status === "pendente" ? "Pendente" : "Novo"}</span></div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-muted/40 p-3"><div className="flex items-center justify-between gap-2"><p className="text-sm font-medium">Primeira resposta</p><span className={"rounded-full px-2 py-1 text-xs " + statusClass(response)}>{labels[response]}</span></div><p className="mt-2 text-xs text-muted-foreground">{ticket.firstResponseAt ? "Registada em " + new Date(ticket.firstResponseAt).toLocaleString("pt-PT") : responseDue ? "Prazo: " + new Date(responseDue).toLocaleString("pt-PT") : "Defina uma prioridade"}</p></div><div className="rounded-lg bg-muted/40 p-3"><div className="flex items-center justify-between gap-2"><p className="text-sm font-medium">Resolução</p><span className={"rounded-full px-2 py-1 text-xs " + statusClass(resolution)}>{labels[resolution]}</span></div><p className="mt-2 text-xs text-muted-foreground">{ticket.resolvedAt ? "Resolvido em " + new Date(ticket.resolvedAt).toLocaleString("pt-PT") : resolutionDue ? "Prazo: " + new Date(resolutionDue).toLocaleString("pt-PT") + (closed ? "" : " · " + formatRemaining(resolutionDue - now)) : "Defina uma prioridade"}</p></div></div></article>;
     })}{visible.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Não existem tickets para este filtro.</p>}</div></CardContent></Card>
-    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground"><strong className="text-foreground">Limites desta demonstração:</strong> os dados e políticas são guardados apenas neste navegador. Tickets antigos sem registo de primeira resposta ou resolução não permitem comprovar o cumprimento histórico; não se usa a última actualização como substituto. Para uso institucional, os prazos devem ser calculados e registados num backend partilhado, com calendário de expediente, pausas e auditoria.</div>
+    {!isApiMode&&<div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground"><strong className="text-foreground">Limites desta demonstração:</strong> os dados e políticas são guardados apenas neste navegador. Os prazos de produção são calculados no backend com o calendário configurado.</div>}
   </div>;
 }
