@@ -11,3 +11,15 @@ export class CreateSectorDto {
   @IsString() @MinLength(2) @MaxLength(140) name!: string;
   @IsUUID() departmentId!: string;
 }
+export class UpdateUnitDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(140) name?: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(20) acronym?: string;
+}
+export class UpdateDepartmentDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(140) name?: string;
+  @IsOptional() @IsUUID() organizationalUnitId?: string;
+}
+export class UpdateSectorDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(140) name?: string;
+  @IsOptional() @IsUUID() departmentId?: string;
+}
