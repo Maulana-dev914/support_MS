@@ -5,7 +5,7 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { RolesGuard } from "../auth/roles.guard";
 import { Roles } from "../auth/roles.decorator";
 import { AuthenticatedUser } from "../auth/auth.types";
-import { AssignTicketDto, CreateActivityDto, CreateTicketDto, ListTicketsQueryDto, UpdatePriorityDto, UpdateTicketStatusDto } from "./tickets.dto";
+import { AssignTicketDto, CreateActivityDto, CreateDiagnosisDto, CreateTicketDto, ListTicketsQueryDto, UpdatePriorityDto, UpdateTicketStatusDto } from "./tickets.dto";
 import { TicketsService } from "./tickets.service";
 @Controller("tickets")
 @UseGuards(AccessTokenGuard, RolesGuard)
@@ -21,7 +21,7 @@ export class TicketsController {
   addActivity(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CreateActivityDto) {
     return this.tickets.addActivity(user, id, dto);
   }
-  @Patch(":id/status") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
+  @Post(":id/diagnosis") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)\n  addDiagnosis(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CreateDiagnosisDto) { return this.tickets.addDiagnosis(user, id, dto.content); }\n  @Patch(":id/status") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
   updateStatus(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateTicketStatusDto) {
     return this.tickets.updateStatus(user, id, dto);
   }
