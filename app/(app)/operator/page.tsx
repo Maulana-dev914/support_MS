@@ -6,7 +6,6 @@ import { PageShell } from "@/components/layout/page-shell";
 import { StatsCards } from "@/components/dashboard/stats-cards";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useTickets } from "@/components/providers/ticket-provider";
-import type { Ticket as TicketType } from "@/lib/types";
 
 export default function OperatorDashboardPage() {
   const { user } = useAuth();
