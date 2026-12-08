@@ -11,7 +11,7 @@ export class ReportsService {
     }
     if (start && end && start > end) throw new BadRequestException("A data inicial deve anteceder a data final.");
     const createdAt = { ...(start ? { gte: start } : {}), ...(end ? { lte: end } : {}) };
-    const categoryFilter = category?.trim() ? { category: category.trim() } : {};
+    const categoryFilter = category?.trim() === "Não classificada" ? { category: null } : category?.trim() ? { category: category.trim() } : {};
     const where = { ...((start || end) ? { createdAt } : {}), ...categoryFilter };
     const now = new Date();
     const atRiskUntil = new Date(now.getTime() + 2 * 60 * 60 * 1000);
