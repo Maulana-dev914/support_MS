@@ -84,7 +84,8 @@ export function NewTicketForm() {
       createdAt: new Date().toISOString(),
     };
 
-    addTicket(ticket);\n    addTicketActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "created", content: "Ocorrência registada pelo solicitante." });
+    addTicket(ticket);
+    addTicketActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "created", content: "Ocorrência registada pelo solicitante." });
     setSuccess(true);
     setError("");
     setTitle("");
