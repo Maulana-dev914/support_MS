@@ -31,6 +31,7 @@ const SESSION_KEY = "sgs-auth-user";
 
 interface AuthContextValue {
   user: User | null;
+  isApiMode: boolean;
   users: User[];
   institutionalEmails: string[];
   isLoading: boolean;
@@ -331,6 +332,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       user,
+      isApiMode: isApiModeEnabled(),
       users,
       institutionalEmails,
       isLoading,
