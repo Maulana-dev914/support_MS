@@ -100,6 +100,14 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     expect(operatorSession.response.status).toBe(201);
     expect(otherSession.response.status).toBe(201);
 
+    const selfProfile = await request("/users/me", {
+      method: "PATCH", headers: bearer(requesterSession.body.accessToken),
+      body: JSON.stringify({ name: "QA Requester Updated", departmentId: department.body.id, sectorId: sector.body.id }),
+    });
+    expect(selfProfile.response.status).toBe(200);
+    expect(selfProfile.body.name).toBe("QA Requester Updated");
+    expect(selfProfile.body.departmentId).toBe(department.body.id);
+
     const ticketResponse = await request("/tickets", {
       method: "POST", headers: bearer(requesterSession.body.accessToken),
       body: JSON.stringify({
