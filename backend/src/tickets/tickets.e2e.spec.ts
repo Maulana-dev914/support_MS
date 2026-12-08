@@ -73,6 +73,29 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     });
     expect(sector.response.status).toBe(201);
 
+    const calendar = await request("/sla/calendars", {
+      method: "POST", headers: bearer(adminToken),
+      body: JSON.stringify({ name: "QA Business Calendar " + suffix, timezone: "Africa/Maputo" }),
+    });
+    expect(calendar.response.status).toBe(201);
+    for (const weekday of [1, 2, 3, 4, 5]) {
+      const hours = await request("/sla/calendars/" + calendar.body.id + "/hours", {
+        method: "POST", headers: bearer(adminToken),
+        body: JSON.stringify({ weekday, startTime: "09:00", endTime: "17:00", active: true }),
+      });
+      expect(hours.response.status).toBe(201);
+    }
+    const holiday = await request("/sla/calendars/" + calendar.body.id + "/holidays", {
+      method: "POST", headers: bearer(adminToken),
+      body: JSON.stringify({ date: new Date().toISOString().slice(0, 10), name: "Feriado QA" }),
+    });
+    expect(holiday.response.status).toBe(201);
+    const slaPolicy = await request("/sla/policies", {
+      method: "POST", headers: bearer(adminToken),
+      body: JSON.stringify({ priority: "alta", responseTargetMinutes: 60, resolutionTargetMinutes: 480, businessCalendarId: calendar.body.id }),
+    });
+    expect(slaPolicy.response.status).toBe(201);
+
     const requesterEmail = "requester-" + suffix + "@example.com";
     const operatorEmail = "operator-" + suffix + "@example.com";
     const secondRequesterEmail = "other-" + suffix + "@example.com";
@@ -119,6 +142,10 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     });
     expect(ticketResponse.response.status).toBe(201);
     const ticketId = ticketResponse.body.id as string;
+    const ticketSla = await request("/sla/tickets/" + ticketId, { headers: bearer(requesterSession.body.accessToken) });
+    expect(ticketSla.response.status).toBe(200);
+    expect(ticketSla.body.configured).toBe(true);
+    expect(ticketSla.body.policy.businessCalendarId).toBe(calendar.body.id);
 
     const forbidden = await request("/tickets/" + ticketId, { headers: bearer(otherSession.body.accessToken) });
     expect(forbidden.response.status).toBe(403);
