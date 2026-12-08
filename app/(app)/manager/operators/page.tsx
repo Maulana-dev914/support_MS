@@ -1,5 +1,5 @@
-import { PageShell } from "@/components/layout/page-shell";
+import { OperatorsManagement } from "@/components/manager/operators-management";
 
 export default function Page() {
-  return <PageShell />;
+  return <OperatorsManagement />;
 }
