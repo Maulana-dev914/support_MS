@@ -15,8 +15,9 @@ export class UsersService {
       select: {
         id: true, name: true, email: true, role: true, accountStatus: true,
         phone: true, jobTitle: true,
-        department: { select: { id: true, name: true } },
+        department: { select: { id: true, name: true, organizationalUnit: { select: { id: true, name: true, acronym: true } } } },
         sector: { select: { id: true, name: true } },
+        operatorProfile: { select: { availability: true, maxActiveTickets: true, specialties: { select: { specialty: true } } } },
         createdAt: true, lastLoginAt: true,
       },
     });
