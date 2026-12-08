@@ -18,7 +18,7 @@
 
 | Área | Situação |
 |---|---|
-| Frontend e navegação dos quatro perfis | Desenvolvido para demonstração |
+| Frontend e navegação dos quatro perfis | Desenvolvido para demonstração; identidade visual e painéis por perfil actualizados |
 | Formulário de abertura | Desenvolvido; sem anexos |
 | Triagem e gestão de tickets | Desenvolvido em modo local |
 | Equipa técnica e especialidades | Desenvolvido em modo local |
@@ -48,6 +48,10 @@
 - [x] Separar a fila de atribuições da triagem geral.
 - [x] Aplicar limite de capacidade na interface de atribuição.
 - [x] Corrigir rótulo «Equipamentos declarados».
+- [x] Renovar identidade visual, hierarquia dos painéis e navegação responsiva.
+- [x] Melhorar lista de chamados, acesso ao detalhe e estados de carregamento/erro/vazio.
+- [x] Melhorar formulário de abertura e confirmação de sucesso com acesso directo ao acompanhamento.
+- [x] Criar resumos operacionais mais claros para solicitante, gestor e técnico.
 - [ ] Completar sincronização da estrutura institucional.
 - [ ] Implementar anexos e validação visual.
 - [ ] Completar gestão de artigos da base de conhecimento.
