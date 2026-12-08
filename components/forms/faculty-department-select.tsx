@@ -35,9 +35,9 @@ export function FacultyDepartmentSelect({
   departmentOptions,
 }: FacultyDepartmentSelectProps) {
   const availableFaculties = facultyOptions ?? faculties;
-  const availableDepartments = departmentOptions ?? [];
+
   const [depts, setDepts] = useState<Department[]>(
-    facultyId ? (departmentOptions ? availableDepartments.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId)) : []
+    facultyId ? (departmentOptions ? departmentOptions.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId)) : []
   );
 
   const facultyLabel = useMemo(
@@ -60,7 +60,7 @@ export function FacultyDepartmentSelect({
     } else {
       setDepts([]);
     }
-  }, [facultyId, departmentId, onDepartmentChange, departmentOptions, availableDepartments]);
+  }, [facultyId, departmentId, onDepartmentChange, departmentOptions]);
 
   return (
     <div className="grid min-w-0 gap-4 sm:grid-cols-2">
