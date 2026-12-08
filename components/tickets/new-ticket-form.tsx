@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Info, Send } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, Send } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -35,7 +36,7 @@ const equipmentTypes = [
 ];
 
 const fieldClass =
-  "flex h-10 w-full rounded-md border border-sky-200 bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-sky-700";
+  "flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20";
 
 export function NewTicketForm() {
   const { user, isApiMode } = useAuth();
@@ -114,29 +115,29 @@ export function NewTicketForm() {
   }
   if (success) {
     return (
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
-        <p className="font-semibold">Ocorrência registada com sucesso!</p>
-        <p className="mt-1 text-sm opacity-90">
-          A equipa de TI irá analisar e atribuir a ocorrência. Poderá acompanhar o ticket em Meus Chamados.
-        </p>
-        <Button className="mt-4 border-sky-200" variant="outline" onClick={() => setSuccess(false)}>
-          Registar outra ocorrência
-        </Button>
+      <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-6 sm:p-8">
+        <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600"><CheckCircle2 className="size-6" /></div>
+        <p className="mt-4 text-lg font-semibold text-foreground">Ocorrência registada com sucesso!</p>
+        <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">A equipa de TI irá analisar e atribuir a ocorrência. Poderá acompanhar o estado e as actualizações na sua lista de chamados.</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link href="/requester/tickets" className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Acompanhar chamados</Link>
+          <Button variant="outline" onClick={() => setSuccess(false)}>Registar outra ocorrência</Button>
+        </div>
       </div>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} className="w-full min-w-0 max-w-full space-y-6">
-      <div className="flex min-w-0 gap-2 rounded-xl border border-sky-200 bg-sky-50/80 p-3 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-100">
-        <Info className="size-4 shrink-0 text-sky-600" />
+      <div className="flex min-w-0 gap-3 rounded-2xl border border-primary/15 bg-primary/[0.045] p-4 text-sm text-foreground">
+        <Info className="mt-0.5 size-4 shrink-0 text-primary" />
         <p className="min-w-0 break-words">
           Registe o problema com o máximo de detalhe possível. A equipa de TI irá validar a prioridade e atribuir um técnico.
         </p>
       </div>
 
-      <section className="space-y-4">
-        <h3 className="text-base font-semibold">Informações da ocorrência</h3>
+      <section className="space-y-5 rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+        <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">01 · Ocorrência</p><h3 className="mt-1 text-base font-semibold">Informações do problema</h3><p className="mt-1 text-sm text-muted-foreground">Descreva o que aconteceu e onde precisa de assistência.</p></div>
         <div className="space-y-2">
           <Label htmlFor="ticket-title">Assunto / título do problema *</Label>
           <Input id="ticket-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Computador não liga" required />
@@ -176,10 +177,10 @@ export function NewTicketForm() {
         </div>
       </section>
 
-      <section className="space-y-4 rounded-xl border border-sky-200 bg-sky-50/40 p-4 dark:border-sky-800 dark:bg-sky-950/20">
+      <section className="space-y-5 rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
         <div className="flex items-center gap-2">
-          <AlertCircle className="size-4 text-sky-600" />
-          <h3 className="text-base font-semibold">Equipamento afectado (preenchimento manual)</h3>
+          <AlertCircle className="size-4 text-primary" />
+          <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">02 · Opcional</p><h3 className="mt-1 text-base font-semibold">Equipamento afectado</h3></div>
         </div>
         <p className="text-sm text-muted-foreground">Se o problema estiver relacionado com um equipamento, informe os dados que conhecer. Não é necessário conhecer a marca, o modelo ou o número de inventário.</p>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -207,11 +208,11 @@ export function NewTicketForm() {
 
       {error && <DismissibleAlert message={error} onDismiss={() => setError("")} variant="error" />}
 
-      <Button type="submit" disabled={isSaving} className="h-11 w-full gap-2 bg-sky-500 text-white hover:bg-sky-600 sm:w-auto">
+      <Button type="submit" disabled={isSaving} className="h-11 w-full gap-2 rounded-xl shadow-sm sm:w-auto">
         <Send className="size-4" />
         {isSaving ? "A registar…" : "Registar ocorrência"}
       </Button>
-      <p className="text-xs text-muted-foreground">* Campos obrigatórios. A prioridade será definida pela equipa de TI após a análise.</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">* Campos obrigatórios. A prioridade será definida pela equipa de TI após a análise.</p>
     </form>
   );
 }

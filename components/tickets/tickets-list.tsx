@@ -1,12 +1,11 @@
 "use client";
 
-
-import { Ticket, ExternalLink } from "lucide-react";
 import Link from "next/link";
+import { ArrowUpRight, CalendarClock, MapPin, Ticket } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useTickets } from "@/components/providers/ticket-provider";
 import { getDepartment, getFaculty } from "@/lib/mock/data";
-import type { Ticket as TicketType, TicketPriority } from "@/lib/types";
+import type { TicketPriority } from "@/lib/types";
 import { priorityBadgeClass, statusBadgeClass } from "@/lib/theme/role-colors";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +14,7 @@ const statusLabel = {
   pendente: "Pendente",
   em_progresso: "Em progresso",
   resolvido: "Resolvido",
-  fechado: "Fechado",
+  fechado: "Encerrado",
 };
 
 const priorityLabel: Record<TicketPriority, string> = {
@@ -25,6 +24,14 @@ const priorityLabel: Record<TicketPriority, string> = {
   urgente: "Urgente",
 };
 
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString("pt-PT", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export function TicketsList({
   filter = "mine",
   showPriorityPending,
@@ -33,70 +40,128 @@ export function TicketsList({
   showPriorityPending?: boolean;
 }) {
   const { user } = useAuth();
-  const { tickets: allTickets } = useTickets();
-  const tickets = filter === "mine" && user ? allTickets.filter((t) => t.createdByUserId === user.id) : allTickets;
+  const { tickets: allTickets, isLoading, error } = useTickets();
+  const tickets = filter === "mine" && user
+    ? allTickets.filter((ticket) => ticket.createdByUserId === user.id)
+    : allTickets;
+
+  if (isLoading && allTickets.length === 0) {
+    return (
+      <div className="space-y-3" aria-label="A carregar ocorrências">
+        {[0, 1, 2].map((item) => (
+          <div key={item} className="h-36 animate-pulse rounded-2xl border bg-card" />
+        ))}
+      </div>
+    );
+  }
+
+  if (error && allTickets.length === 0) {
+    return (
+      <div role="alert" className="rounded-2xl border border-destructive/20 bg-destructive/5 p-5">
+        <p className="font-semibold text-foreground">Não foi possível carregar os chamados.</p>
+        <p className="mt-1 text-sm text-muted-foreground">{error}</p>
+      </div>
+    );
+  }
 
   if (tickets.length === 0) {
     return (
-      <p className="text-muted-foreground rounded-xl border border-dashed border-sky-200 p-8 text-center text-sm dark:border-sky-800">
-        Nenhum chamado encontrado.
-      </p>
+      <div className="rounded-2xl border border-dashed border-border bg-card/70 px-5 py-12 text-center">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <Ticket className="size-6" />
+        </span>
+        <h2 className="mt-4 font-semibold text-foreground">Ainda não existem chamados</h2>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+          {filter === "mine"
+            ? "Quando registar uma ocorrência, poderá acompanhar aqui o estado e as actualizações."
+            : "Não há ocorrências que correspondam a esta lista."}
+        </p>
+        {filter === "mine" && (
+          <Link
+            href="/requester/new-ticket"
+            className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+          >
+            Registar ocorrência
+          </Link>
+        )}
+      </div>
     );
   }
 
   return (
-    <ul className="space-y-3">
-      {tickets.map((t) => {
-        const fac = getFaculty(t.facultyId);
-        const dep = t.departmentName ?? getDepartment(t.departmentId)?.name;
+    <div className="space-y-3">
+      {error && (
+        <p role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-muted-foreground">
+          A apresentar os últimos dados disponíveis. {error}
+        </p>
+      )}
+      {tickets.map((ticket) => {
+        const faculty = getFaculty(ticket.facultyId);
+        const department = ticket.departmentName ?? getDepartment(ticket.departmentId)?.name;
+        const updatedAt = ticket.updatedAt ?? ticket.createdAt;
         return (
-          <li
-            key={t.id}
-            className="rounded-xl border border-sky-100 bg-white p-4 shadow-sm dark:border-sky-900 dark:bg-card"
+          <article
+            key={ticket.id}
+            className="group rounded-2xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(15,23,42,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_12px_28px_rgba(15,23,42,0.07)] sm:p-5"
           >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex items-start gap-2">
-                <Ticket className="mt-0.5 size-5 shrink-0 text-sky-600" />
-                <div>
-                  <p className="font-medium">{t.ticketNumber ?? t.id} · {t.title}</p>
-                  <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">
-                    {t.description}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex min-w-0 gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Ticket className="size-[18px]" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-xs font-semibold tracking-wide text-primary">
+                      {ticket.ticketNumber ?? ticket.id}
+                    </span>
+                    <span className="text-xs text-muted-foreground">·</span>
+                    <span className="text-xs text-muted-foreground">{ticket.category ?? "Sem categoria"}</span>
+                  </div>
+                  <h2 className="mt-1 break-words text-base font-semibold leading-snug text-foreground">
+                    {ticket.title}
+                  </h2>
+                  <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                    {ticket.description}
                   </p>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                <span
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-xs font-medium",
-                    statusBadgeClass[t.status]
-                  )}
-                >
-                  {statusLabel[t.status]}
+              <div className="flex shrink-0 flex-wrap gap-1.5 pl-[52px] sm:max-w-48 sm:justify-end sm:pl-0">
+                <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", statusBadgeClass[ticket.status])}>
+                  {statusLabel[ticket.status]}
                 </span>
-                {t.priority ? (
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-xs font-medium",
-                      priorityBadgeClass[t.priority]
-                    )}
-                  >
-                    {priorityLabel[t.priority]}
+                {ticket.priority ? (
+                  <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", priorityBadgeClass[ticket.priority])}>
+                    {priorityLabel[ticket.priority]}
                   </span>
                 ) : (
-                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                    {showPriorityPending
-                      ? "Definir prioridade"
-                      : "Aguarda prioridade (Gestor)"}
+                  <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                    {showPriorityPending ? "Definir prioridade" : "Por classificar"}
                   </span>
                 )}
               </div>
             </div>
-            <p className="text-muted-foreground mt-3 text-xs">
-              {fac?.name ?? ""}{fac?.name && dep ? " · " : ""}{dep ?? ""}
-            </p>
-          </li>
+
+            <div className="mt-4 flex flex-col gap-3 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                {(faculty?.name || department) && (
+                  <span className="max-w-full truncate">{faculty?.acronym ?? faculty?.name}{faculty?.name && department ? " · " : ""}{department}</span>
+                )}
+                {ticket.location && (
+                  <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{ticket.location}</span>
+                )}
+                <span className="inline-flex items-center gap-1"><CalendarClock className="size-3.5" />Actualizado {formatDate(updatedAt)}</span>
+              </div>
+              <Link
+                href={`/tickets/details?id=${encodeURIComponent(ticket.id)}`}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
+                aria-label={`Ver detalhes do chamado ${ticket.ticketNumber ?? ticket.id}`}
+              >
+                Ver detalhes <ArrowUpRight className="size-4" />
+              </Link>
+            </div>
+          </article>
         );
       })}
-    </ul>
+    </div>
   );
 }

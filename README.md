@@ -86,4 +86,4 @@ O frontend suporta dois modos separados:
 
 Para GitHub Pages, configure a variável de repositório `SUPPORT_MS_API_URL` em Settings → Secrets and variables → Actions → Variables. É uma URL pública, não um segredo. O workflow de publicação injeta-a durante a compilação. Não a configure enquanto a API ainda não estiver alojada e acessível por HTTPS.
 
-Os access e refresh tokens são mantidos apenas em memória no browser, nunca em localStorage. Por isso, ao actualizar a página, o utilizador terá de iniciar sessão novamente. A recuperação de palavra-passe e MFA ainda não estão disponíveis no backend.
+Os access e refresh tokens são mantidos apenas em memória no browser, nunca em localStorage. Por isso, ao actualizar a página, o utilizador terá de iniciar sessão novamente. A API já contém endpoints de pedido e confirmação de recuperação de palavra-passe por token de uso único, mas o fluxo do frontend ainda não está integrado no modo API. MFA ainda não está implementada. A recuperação por e-mail depende da configuração de um fornecedor de envio e de um remetente verificado.
