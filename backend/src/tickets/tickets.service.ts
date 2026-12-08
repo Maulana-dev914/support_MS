@@ -101,9 +101,15 @@ export class TicketsService {
     const ticket = await this.ensureAccess(user, id);
     if (ticket.status === TicketStatus.fechado) throw new BadRequestException("Ticket encerrado; o solicitante deve reabri-lo.");
     if (dto.status === TicketStatus.fechado) throw new BadRequestException("Apenas o solicitante pode confirmar o encerramento.");
-    const allowedStatuses: TicketStatus[] = [TicketStatus.pendente, TicketStatus.em_progresso, TicketStatus.resolvido];
-    if (!allowedStatuses.includes(dto.status)) {
-      throw new BadRequestException("Transição de estado não permitida.");
+    const allowedFrom: Record<TicketStatus, TicketStatus[]> = {
+      [TicketStatus.aberto]: [],
+      [TicketStatus.pendente]: [TicketStatus.aberto, TicketStatus.em_progresso, TicketStatus.pendente],
+      [TicketStatus.em_progresso]: [TicketStatus.aberto, TicketStatus.pendente, TicketStatus.em_progresso],
+      [TicketStatus.resolvido]: [TicketStatus.em_progresso],
+      [TicketStatus.fechado]: [],
+    };
+    if (!allowedFrom[dto.status]?.includes(ticket.status)) {
+      throw new BadRequestException("Transição de estado não permitida para o estado actual do ticket.");
     }
     if (user.role === UserRole.operator && ticket.assignedOperatorId !== user.id) throw new ForbiddenException();
     if (dto.status === TicketStatus.resolvido && !dto.intervention?.trim()) {
