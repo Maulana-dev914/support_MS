@@ -74,6 +74,24 @@ jobs:
         run: npm run build
       - name: Build Docker image
         run: docker build -t support-ms-api:ci .
+      - name: Smoke-test API container against PostgreSQL
+        run: |
+          docker run -d --name support-ms-api-smoke --network host \
+            -e DATABASE_URL='postgresql://support_ms:local-only@127.0.0.1:5432/support_ms?schema=public' \
+            -e SESSION_SECRET='ci-session-secret-with-more-than-thirty-two-characters' \
+            -e CORS_ORIGINS='https://maulana-dev914.github.io' \
+            -e PORT=4000 support-ms-api:ci
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4000/health/ready; then ready=1; break; fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs support-ms-api-smoke
+            docker rm -f support-ms-api-smoke
+            exit 1
+          fi
+          docker rm -f support-ms-api-smoke
       - name: Verify production image excludes Prisma CLI
         run: |
           docker run --rm support-ms-api:ci npm ls @prisma/client --depth=0
