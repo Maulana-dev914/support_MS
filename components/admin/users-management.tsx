@@ -6,6 +6,7 @@ import {
   Search, Shield, Users, UserRound, X,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { apiRequest } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,17 +46,46 @@ function initials(name: string) {
 }
 
 export function UsersManagement() {
-  const { user: currentUser, users, adminSaveUser } = useAuth();
+  const { user: currentUser, users, adminSaveUser, isApiMode } = useAuth();
+  const [apiUsers, setApiUsers] = useState<User[]>([]);
+  const [sectors, setSectors] = useState<Array<{ id: string; name: string; departmentId: string }>>([]);
   const [faculties, setFaculties] = useState(initialFaculties);
   const [departments, setDepartments] = useState(initialDepartments);
+  const refreshApiUsers = async () => {
+    const [rows, units] = await Promise.all([
+      apiRequest<Array<Record<string, any>>>("/api/v1/users"),
+      apiRequest<Array<{ id: string; name: string; acronym: string; departments: Array<{ id: string; name: string; sectors: Array<{ id: string; name: string }> }> }>>("/api/v1/organization/structure"),
+    ]);
+    setApiUsers(rows.map((row) => ({
+      id: row.id, name: row.name, email: row.email, password: "", role: row.role,
+      accountStatus: row.accountStatus, departmentId: row.department?.id ?? "",
+      departmentName: row.department?.name ?? "",
+      facultyId: row.department?.organizationalUnit?.id ?? "",
+      facultyName: row.department?.organizationalUnit?.name ?? "",
+      facultyAcronym: row.department?.organizationalUnit?.acronym ?? "",
+      sectorId: row.sector?.id ?? "", sectorName: row.sector?.name ?? "",
+      phone: row.phone ?? "", jobTitle: row.jobTitle ?? "",
+      profileComplete: Boolean(row.department?.id),
+      availability: row.operatorProfile?.availability ?? "available",
+      maxActiveTickets: row.operatorProfile?.maxActiveTickets ?? 10,
+      specialties: (row.operatorProfile?.specialties ?? []).map((item: { specialty: string }) => item.specialty),
+    } as User)));
+    setFaculties(units.map((unit) => ({ id: unit.id, name: unit.name, acronym: unit.acronym })));
+    setDepartments(units.flatMap((unit) => unit.departments.map((department) => ({ id: department.id, name: department.name, facultyId: unit.id }))));
+    setSectors(units.flatMap((unit) => unit.departments.flatMap((department) => department.sectors.map((sector) => ({ ...sector, departmentId: department.id })))));
+  };
   useEffect(() => {
+    if (isApiMode) {
+      void refreshApiUsers().catch((cause) => setError(cause instanceof Error ? cause.message : "Não foi possível carregar utilizadores."));
+      return;
+    }
     try {
       const savedFaculties = localStorage.getItem("support-ms-faculties");
       const savedDepartments = localStorage.getItem("support-ms-departments");
       if (savedFaculties) setFaculties(JSON.parse(savedFaculties));
       if (savedDepartments) setDepartments(JSON.parse(savedDepartments));
     } catch { /* Mantém os dados iniciais se o armazenamento estiver inválido. */ }
-  }, []);
+  }, [isApiMode]);
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -65,7 +95,8 @@ export function UsersManagement() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const visibleUsers = useMemo(() => users.filter((item) => {
+  const sourceUsers = isApiMode ? apiUsers : users;
+  const visibleUsers = useMemo(() => sourceUsers.filter((item) => {
     const search = query.trim().toLowerCase();
     const matchesSearch = !search || [item.name, item.email, item.jobTitle, item.sectorName]
       .some((value) => value?.toLowerCase().includes(search));
@@ -73,15 +104,15 @@ export function UsersManagement() {
     const status = (item.accountStatus ?? "active") as AccountStatus;
     const matchesStatus = statusFilter === "all" || status === statusFilter;
     return matchesSearch && matchesRole && matchesStatus;
-  }), [users, query, roleFilter, statusFilter]);
+  }), [sourceUsers, query, roleFilter, statusFilter]);
 
   const counts = useMemo(() => ({
-    total: users.length,
-    active: users.filter((item) => (item.accountStatus ?? "active") === "active").length,
-    operators: users.filter((item) => item.role === "operator").length,
-    managers: users.filter((item) => item.role === "manager").length,
-    suspended: users.filter((item) => item.accountStatus === "suspended").length,
-  }), [users]);
+    total: sourceUsers.length,
+    active: sourceUsers.filter((item) => (item.accountStatus ?? "active") === "active").length,
+    operators: sourceUsers.filter((item) => item.role === "operator").length,
+    managers: sourceUsers.filter((item) => item.role === "manager").length,
+    suspended: sourceUsers.filter((item) => item.accountStatus === "suspended").length,
+  }), [sourceUsers]);
 
   const availableDepartments = departments.filter((item) => !draft.facultyId || item.facultyId === draft.facultyId);
 
@@ -105,52 +136,65 @@ export function UsersManagement() {
     setShowForm(true);
   }
 
-  function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     const email = draft.email.trim().toLowerCase();
-    if (!draft.name.trim() || !email) {
-      setError("Preencha o nome e o e-mail do utilizador.");
+    if (!draft.name.trim() || !email) { setError("Preencha o nome e o e-mail do utilizador."); return; }
+    if (!editing && draft.password.length < (isApiMode ? 12 : 6)) {
+      setError(isApiMode ? "A palavra-passe inicial deve ter pelo menos 12 caracteres." : "A palavra-passe inicial deve ter pelo menos 6 caracteres.");
       return;
     }
-    if (!editing && draft.password.length < 6) {
-      setError("A palavra-passe inicial deve ter pelo menos 6 caracteres.");
-      return;
+    if (sourceUsers.some((item) => item.email.toLowerCase() === email && item.id !== editing?.id)) {
+      setError("Já existe uma conta registada com este e-mail."); return;
     }
-    if (users.some((item) => item.email.toLowerCase() === email && item.id !== editing?.id)) {
-      setError("Já existe uma conta registada com este e-mail.");
+    if (isApiMode) {
+      try {
+        const sectorId = sectors.find((item) => item.departmentId === draft.departmentId && item.name.toLowerCase() === draft.sectorName.trim().toLowerCase())?.id;
+        const payload = {
+          name: draft.name.trim(), role: draft.role, departmentId: draft.departmentId || undefined,
+          sectorId, phone: draft.phone.trim() || undefined, jobTitle: draft.jobTitle.trim() || undefined,
+        };
+        if (editing) {
+          await apiRequest("/api/v1/users/" + editing.id, { method: "PATCH", body: JSON.stringify(payload) });
+        } else {
+          await apiRequest("/api/v1/users", { method: "POST", body: JSON.stringify({ ...payload, email, temporaryPassword: draft.password }) });
+        }
+        await refreshApiUsers();
+        setMessage(editing ? "Dados do utilizador actualizados." : "Utilizador criado com sucesso.");
+        setShowForm(false);
+      } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível guardar o utilizador."); }
       return;
     }
     const nextUser: User = {
-      id: editing?.id ?? `u-admin-${Date.now()}`,
-      name: draft.name.trim(),
-      email,
-      password: draft.password || editing?.password || "",
-      role: draft.role,
-      facultyId: draft.facultyId,
-      departmentId: draft.departmentId,
+      id: editing?.id ?? "u-admin-" + Date.now(), name: draft.name.trim(), email,
+      password: draft.password || editing?.password || "", role: draft.role,
+      facultyId: draft.facultyId, departmentId: draft.departmentId,
       sectorName: draft.sectorName.trim() || undefined,
-      phone: draft.phone.trim() || undefined,
-      jobTitle: draft.jobTitle.trim() || undefined,
+      phone: draft.phone.trim() || undefined, jobTitle: draft.jobTitle.trim() || undefined,
       profileComplete: Boolean(draft.facultyId && draft.departmentId),
       accountStatus: (editing?.accountStatus ?? "active") as AccountStatus,
     };
     const result = adminSaveUser(nextUser);
-    if (!result.ok) {
-      setError(result.error ?? "Não foi possível guardar o utilizador.");
-      return;
-    }
+    if (!result.ok) { setError(result.error ?? "Não foi possível guardar o utilizador."); return; }
     setMessage(editing ? "Dados do utilizador actualizados." : "Utilizador criado com sucesso.");
     setShowForm(false);
   }
 
-  function changeStatus(item: User, status: AccountStatus) {
+  async function changeStatus(item: User, status: AccountStatus) {
     if (item.id === currentUser?.id && status !== "active") {
-      setError("Não pode suspender a sua própria conta durante esta sessão.");
+      setError("Não pode suspender a sua própria conta durante esta sessão."); return;
+    }
+    if (isApiMode) {
+      try {
+        await apiRequest("/api/v1/users/" + item.id, { method: "PATCH", body: JSON.stringify({ accountStatus: status }) });
+        await refreshApiUsers();
+        setMessage("Conta de " + item.name + ": " + statusLabels[status].toLowerCase() + ".");
+      } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível alterar o estado."); }
       return;
     }
     const result = adminSaveUser({ ...item, accountStatus: status });
-    if (result.ok) setMessage(`Conta de ${item.name}: ${statusLabels[status].toLowerCase()}.`);
+    if (result.ok) setMessage("Conta de " + item.name + ": " + statusLabels[status].toLowerCase() + ".");
     else setError(result.error ?? "Não foi possível alterar o estado.");
   }
 
@@ -230,18 +274,18 @@ export function UsersManagement() {
       {showForm && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowForm(false); }}>
         <div role="dialog" aria-modal="true" aria-labelledby="user-form-title" className="my-6 w-full max-w-2xl rounded-xl border bg-background shadow-xl">
           <div className="flex items-start justify-between border-b p-5"><div><h2 id="user-form-title" className="text-lg font-semibold">{editing ? "Editar utilizador" : "Adicionar utilizador"}</h2><p className="mt-1 text-sm text-muted-foreground">Preencha os dados da conta e atribua o perfil adequado.</p></div><Button variant="ghost" size="icon" onClick={() => setShowForm(false)} aria-label="Fechar"><X className="size-4" /></Button></div>
-          <form onSubmit={save} className="space-y-4 p-5">
+          <form onSubmit={(event) => void save(event)} className="space-y-4 p-5">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-sm"><span className="font-medium">Nome completo *</span><Input required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Nome do utilizador" /></label>
-              <label className="space-y-1 text-sm"><span className="font-medium">E-mail institucional *</span><Input required type="email" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} placeholder="nome@instituicao.co.mz" /></label>
+              <label className="space-y-1 text-sm"><span className="font-medium">E-mail institucional *</span><Input required type="email" disabled={isApiMode && Boolean(editing)} value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} placeholder="nome@instituicao.co.mz" /></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Perfil *</span><select value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value as UserRole })} className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="requester">Solicitante</option><option value="operator">Operador Técnico</option><option value="manager">Gestor do Sistema</option><option value="admin">Administrador</option></select></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Função / cargo</span><Input value={draft.jobTitle} onChange={(event) => setDraft({ ...draft, jobTitle: event.target.value })} placeholder="Ex.: Técnico de redes" /></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Faculdade / unidade orgânica</span><select value={draft.facultyId} onChange={(event) => setDraft({ ...draft, facultyId: event.target.value, departmentId: "" })} className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="">Seleccionar unidade</option>{faculties.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Departamento</span><select value={draft.departmentId} onChange={(event) => setDraft({ ...draft, departmentId: event.target.value })} className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="">Seleccionar departamento</option>{availableDepartments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Sector</span><Input value={draft.sectorName} onChange={(event) => setDraft({ ...draft, sectorName: event.target.value })} placeholder="Sector / serviço" /></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Telefone</span><Input value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} placeholder="+258 ..." /></label>
-              {!editing && <label className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Palavra-passe inicial *</span><Input required minLength={6} type="password" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} placeholder="Mínimo de 6 caracteres" /></label>}
-              {editing && <label className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Nova palavra-passe (opcional)</span><Input minLength={6} type="password" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} placeholder="Deixe vazio para manter a actual" /></label>}
+              {!editing && <label className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Palavra-passe inicial *</span><Input required minLength={isApiMode ? 12 : 6} type="password" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} placeholder={isApiMode ? "Mínimo de 12 caracteres" : "Mínimo de 6 caracteres"} /></label>}
+              {editing && <label className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Nova palavra-passe (opcional)</span><Input minLength={6} type="password" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} placeholder={isApiMode ? "A alteração de palavra-passe será feita pelo fluxo de recuperação." : "Deixe vazio para manter a actual"} /></label>}
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
             <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancelar</Button><Button type="submit">{editing ? "Guardar alterações" : "Criar utilizador"}</Button></div>
