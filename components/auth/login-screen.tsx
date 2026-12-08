@@ -37,7 +37,7 @@ export function LoginScreen() {
       setLoading(false);
       return;
     }
-    const result = login(email, password);
+    const result = await login(email, password);
     if (!result.ok) setError(result.error ?? "Erro ao entrar.");
     setLoading(false);
   }
