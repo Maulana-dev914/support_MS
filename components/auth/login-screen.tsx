@@ -45,7 +45,7 @@ export function LoginScreen() {
   return (
     <>
       <Login1
-        logoSrc="/tec-logo.png"
+        logoSrc={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/tec-logo.png`}
         email={email}
         password={password}
         institutionalEmails={institutionalEmails}
