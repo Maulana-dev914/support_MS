@@ -140,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             facultyId: apiUser.facultyId ?? "", facultyName: apiUser.facultyName || undefined,
             facultyAcronym: apiUser.facultyAcronym || undefined,
             phone: apiUser.phone || undefined, jobTitle: apiUser.jobTitle || undefined,
-            profileComplete: true, accountStatus: "active",
+            profileComplete: Boolean(apiUser.departmentId), accountStatus: "active",
           };
           persistSession(authenticated);
           navigateAfterAuth(authenticated);
