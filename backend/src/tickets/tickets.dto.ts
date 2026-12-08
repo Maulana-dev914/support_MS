@@ -6,6 +6,7 @@ export class CreateTicketDto {
   @IsOptional() @IsString() @MaxLength(80) category?: string;
   @IsUUID() departmentId!: string;
   @IsOptional() @IsUUID() sectorId?: string;
+  @IsOptional() @IsString() @MaxLength(120) sectorName?: string;
   @IsOptional() @IsString() @MaxLength(160) equipmentType?: string;
   @IsOptional() @IsString() @MaxLength(120) equipmentBrand?: string;
   @IsOptional() @IsString() @MaxLength(120) equipmentModel?: string;
