@@ -155,7 +155,8 @@ export class AuthService {
         data: { usedAt: now },
       });
       if (consumed.count !== 1) throw new UnauthorizedException("Link de recuperação inválido ou expirado.");
-      await tx.user.update({ where: { id: reset.user.id }, data: { passwordHash } });
+      const updatedUser = await tx.user.updateMany({ where: { id: reset.user.id, accountStatus: "active" }, data: { passwordHash } });
+      if (updatedUser.count !== 1) throw new UnauthorizedException("Link de recuperação inválido ou expirado.");
       await tx.session.updateMany({
         where: { userId: reset.user.id, revokedAt: null },
         data: { revokedAt: now },
