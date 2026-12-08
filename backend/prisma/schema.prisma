@@ -169,6 +169,7 @@ model Ticket {
   assignedOperatorId  String?         @db.Uuid @map("assigned_operator_id")
   departmentId        String          @db.Uuid @map("department_id")
   sectorId            String?         @db.Uuid @map("sector_id")
+  sectorName          String?         @map("sector_name")
   equipmentType       String?         @map("equipment_type")
   equipmentBrand      String?         @map("equipment_brand")
   equipmentModel      String?         @map("equipment_model")
