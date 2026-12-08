@@ -6,7 +6,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { BootstrapAdminDto, LoginDto } from "./dto";
 const ACCESS_TTL_SECONDS = 600;
-const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;\nconst PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 @Injectable()
 export class AuthService {
   constructor(private readonly prisma: PrismaService, private readonly mail: MailService) {}
@@ -127,7 +128,7 @@ export class AuthService {
           data: { userId: user.id, tokenHash: this.hashToken(token), expiresAt: new Date(now.getTime() + PASSWORD_RESET_TTL_MS) },
         });
       });
-      const frontendUrl = process.env.FRONTEND_URL?.replace(/\\/+$/, "");
+      const frontendUrl = process.env.FRONTEND_URL?.replace(/\/+$/, "");
       if (frontendUrl) {
         await this.mail.sendPasswordReset(user.email, frontendUrl + "/reset-password?token=" + encodeURIComponent(token));
       }
