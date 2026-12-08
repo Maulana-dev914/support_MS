@@ -124,6 +124,20 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     expect(operatorSession.response.status).toBe(200);
     expect(otherSession.response.status).toBe(200);
 
+    const knownReset = await request("/auth/password-reset/request", {
+      method: "POST", body: JSON.stringify({ email: requesterEmail }),
+    });
+    const unknownReset = await request("/auth/password-reset/request", {
+      method: "POST", body: JSON.stringify({ email: "unknown-" + suffix + "@example.com" }),
+    });
+    expect(knownReset.response.status).toBe(200);
+    expect(unknownReset.response.status).toBe(200);
+    expect(knownReset.body.message).toBe(unknownReset.body.message);
+    const invalidReset = await request("/auth/password-reset/confirm", {
+      method: "POST", body: JSON.stringify({ token: "x".repeat(43), password: "another-secure-password" }),
+    });
+    expect(invalidReset.response.status).toBe(401);
+
     const selfProfile = await request("/users/me", {
       method: "PATCH", headers: bearer(requesterSession.body.accessToken),
       body: JSON.stringify({ name: "QA Requester Updated", departmentId: department.body.id, sectorId: sector.body.id }),
