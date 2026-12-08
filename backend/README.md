@@ -105,7 +105,9 @@ As respostas de login e refresh incluem access token (10 minutos) e refresh toke
 6. Não há ainda recuperação de palavra-passe, MFA, anexos privados, e-mail ou notificações. Os relatórios e SLA já consultam o banco, mas precisam de testes com PostgreSQL real.
 7. Os registos de auditoria são append-only na aplicação, mas a imutabilidade forte exige permissões/regras também na base de dados e política de retenção.
 8. A verificação de capacidade usa transacção Serializable; o tratamento de conflitos concorrentes e testes de carga devem ser validados contra PostgreSQL real.
-9. A API não deve receber dados institucionais reais até completar migrações, integração, testes de autorização, testes de segurança, backups e aceitação.
+9. O SLA calcula minutos úteis com fuso horário, horários semanais e feriados. A pausa automática quando o ticket fica pendente ainda não está implementada; os campos de pausa existem no modelo, mas não são activados pelo fluxo.
+10. Os incumprimentos SLA são calculados na consulta; ainda não há alertas ou notificações automáticas.
+11. A API não deve receber dados institucionais reais até completar migrações, integração, testes de autorização, testes de segurança, backups e aceitação.
 
 ## Desenvolvimento
 
