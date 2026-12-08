@@ -53,6 +53,10 @@ export interface Ticket {
   location?: string;
   createdByUserId: string;
   createdAt: string;
+  assignedToUserId?: string;
+  diagnosis?: string;
+  intervention?: string;
+  updatedAt?: string;
 }
 
 export interface PendingRegistration {
