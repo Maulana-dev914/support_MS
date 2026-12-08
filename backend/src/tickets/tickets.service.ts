@@ -46,6 +46,7 @@ export class TicketsService {
           equipmentIdentifier: dto.equipmentIdentifier?.trim(), location: dto.location?.trim(),
         },
       });
+      await this.sla.attachPolicy(tx, ticket.id, TicketPriority.media, ticket.createdAt);
       await tx.ticketActivity.create({
         data: { ticketId: ticket.id, authorId: user.id, type: TicketActivityType.created, content: "Ticket registado." },
       });
@@ -119,7 +120,13 @@ export class TicketsService {
           ...(dto.status === TicketStatus.em_progresso && !ticket.firstResponseAt ? { firstResponseAt: new Date() } : {}),
         },
       });
-      if (dto.status === TicketStatus.em_progresso && !ticket.firstResponseAt) {\n        await tx.ticketSla.updateMany({ where: { ticketId: id, responseMetAt: null }, data: { responseMetAt: new Date() } });\n      }\n      if (dto.status === TicketStatus.resolvido) {\n        await tx.ticketSla.updateMany({ where: { ticketId: id }, data: { resolutionMetAt: new Date() } });\n      }\n      await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.status, content: "Estado alterado para " + dto.status + "." } });
+      if (dto.status === TicketStatus.em_progresso && !ticket.firstResponseAt) {
+        await tx.ticketSla.updateMany({ where: { ticketId: id, responseMetAt: null }, data: { responseMetAt: new Date() } });
+      }
+      if (dto.status === TicketStatus.resolvido) {
+        await tx.ticketSla.updateMany({ where: { ticketId: id }, data: { resolutionMetAt: new Date() } });
+      }
+      await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.status, content: "Estado alterado para " + dto.status + "." } });
       await tx.auditLog.create({
         data: { actorId: user.id, action: "ticket.status_changed", entityType: "ticket", entityId: id, beforeData: { status: ticket.status }, afterData: { status: updated.status } },
       });
@@ -131,7 +138,8 @@ export class TicketsService {
     return this.prisma.$transaction(async (tx) => {
       const ticket = await tx.ticket.findUnique({ where: { id } });
       if (!ticket) throw new NotFoundException("Ticket não encontrado.");
-      const updated = await tx.ticket.update({ where: { id }, data: { priority } });\n      await this.sla.attachPolicy(tx, id, priority, ticket.createdAt);
+      const updated = await tx.ticket.update({ where: { id }, data: { priority } });
+      await this.sla.attachPolicy(tx, id, priority, ticket.createdAt);
       await tx.ticketActivity.create({
         data: { ticketId: id, authorId: actor.id, type: TicketActivityType.priority, content: "Prioridade alterada para " + priority + "." },
       });
@@ -209,7 +217,8 @@ export class TicketsService {
     if (ticket.requesterId !== user.id) throw new ForbiddenException();
     if (ticket.status !== TicketStatus.fechado) throw new BadRequestException("Apenas tickets encerrados podem ser reabertos.");
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.ticket.update({ where: { id }, data: { status: TicketStatus.aberto, resolvedAt: null, closedAt: null, reopenedAt: new Date() } });\n      await tx.ticketSla.updateMany({ where: { ticketId: id }, data: { resolutionMetAt: null } });
+      const updated = await tx.ticket.update({ where: { id }, data: { status: TicketStatus.aberto, resolvedAt: null, closedAt: null, reopenedAt: new Date() } });
+      await tx.ticketSla.updateMany({ where: { ticketId: id }, data: { resolutionMetAt: null } });
       await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.reopened, content: "Solicitante reabriu o ticket." } });
       await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.reopened", entityType: "ticket", entityId: id } });
       return updated;
