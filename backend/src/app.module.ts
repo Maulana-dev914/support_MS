@@ -7,6 +7,8 @@ import { OrganizationModule } from "./organization/organization.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { TicketsModule } from "./tickets/tickets.module";
 import { UsersModule } from "./users/users.module";
+import { ReportsModule } from "./reports/reports.module";
+import { KnowledgeModule } from "./knowledge/knowledge.module";
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { UsersModule } from "./users/users.module";
     HealthModule,
     AuthModule,
     UsersModule,
+    ReportsModule,
+    KnowledgeModule,
     TicketsModule,
     OrganizationModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
