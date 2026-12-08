@@ -1,5 +1,5 @@
-import { PageShell } from "@/components/layout/page-shell";
+import { PermissionsManagement } from "@/components/admin/permissions-management";
 
 export default function Page() {
-  return <PageShell />;
+  return <PermissionsManagement />;
 }
