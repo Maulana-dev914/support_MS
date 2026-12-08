@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity, Ban, CheckCircle2, ChevronDown, Edit2, Mail, Plus,
   Search, Shield, Users, UserRound, X,
@@ -9,7 +9,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { faculties, departments, roleLabels } from "@/lib/mock/data";
+import { faculties as initialFaculties, departments as initialDepartments, roleLabels } from "@/lib/mock/data";
 import type { User, UserRole } from "@/lib/types";
 
 type AccountStatus = "active" | "suspended" | "pending";
@@ -46,7 +46,7 @@ function initials(name: string) {
 
 export function UsersManagement() {
   const { user: currentUser, users, adminSaveUser } = useAuth();
-  const [query, setQuery] = useState("");
+  const [faculties, setFaculties] = useState(initialFaculties);\n  const [departments, setDepartments] = useState(initialDepartments);\n  useEffect(() => {\n    try {\n      const savedFaculties = localStorage.getItem("support-ms-faculties");\n      const savedDepartments = localStorage.getItem("support-ms-departments");\n      if (savedFaculties) setFaculties(JSON.parse(savedFaculties));\n      if (savedDepartments) setDepartments(JSON.parse(savedDepartments));\n    } catch { /* Mantém os dados iniciais se o armazenamento estiver inválido. */ }\n  }, []);\n  const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [editing, setEditing] = useState<User | null>(null);
