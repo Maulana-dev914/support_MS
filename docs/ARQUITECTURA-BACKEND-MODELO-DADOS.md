@@ -1,246 +1,212 @@
-# Support_MS — Arquitectura de Backend e Modelo de Dados
+# Support_MS — Arquitectura do Backend e Modelo de Dados
 
-**Versão:** 1.0  
-**Estado:** proposta técnica para a próxima fase  
-**Âmbito:** substituir gradualmente a persistência local da demonstração por serviços partilhados  
-**Compatibilidade actual:** Next.js 16, React 19 e TypeScript  
-**Importante:** este documento não significa que já exista backend ou base de dados ligados.
+**Versão:** 2.0  
+**Estado:** arquitectura aprovada para implementação  
+**Data:** 08-12-2026  
+**Decisão de alojamento:** frontend estático no GitHub Pages; backend/API independente; PostgreSQL centralizado.
 
-## 1. Situação actual e motivo da evolução
+> Este documento descreve a arquitectura alvo. A API e a base de dados ainda não estão ligadas à demonstração. Não introduzir dados reais até a autenticação e autorização server-side estarem implementadas.
 
-A demonstração actual é uma aplicação Next.js exportada como ficheiros estáticos e publicada no GitHub Pages. A autenticação, os utilizadores, os tickets, as políticas e parte das permissões são simulados no navegador, com localStorage.
+## 1. Decisões confirmadas
 
-Esta solução serve para demonstração visual e testes individuais, mas não assegura:
-- partilha de tickets entre funcionários, técnicos e gestores;
-- autenticação segura no servidor;
-- autorização efectiva por perfil;
-- histórico centralizado e imutável de intervenções;
-- relógio SLA consistente entre dispositivos;
-- cópias de segurança e recuperação centralizadas.
+- O frontend permanece no GitHub Pages, como exportação estática Next.js.
+- O backend será uma aplicação independente, publicada num serviço compatível com Node.js.
+- PostgreSQL será a fonte central dos dados.
+- O frontend comunica com o backend através de HTTPS e API REST.
+- A gestão é feita por uma equipa de TI.
+- Funcionários podem abrir e acompanhar as próprias ocorrências.
+- A organização contém múltiplos departamentos e sectores.
+- A identificação de equipamentos é manual no registo do ticket; não existe inventário patrimonial obrigatório.
+- O técnico regista diagnóstico e intervenção; o funcionário confirma a resolução para encerrar.
+- Relatórios globais são acessíveis ao administrador e ao gestor de TI.
 
-O GitHub Pages não executa Route Handlers, API ou processos de servidor. A fase de backend exige alojamento compatível com aplicações Next.js ou um serviço de API separado, além de uma base de dados acessível pelo servidor.
+## 2. Arquitectura lógica
 
-## 2. Arquitectura proposta
+```text
+Navegador / PWA
+      |
+      | HTTPS + API REST
+      v
+Frontend Next.js (export estático)
+GitHub Pages
+      |
+      v
+Backend independente (Node.js)
+  |-- Autenticação e sessões
+  |-- Autorização RBAC e propriedade
+  |-- Utilizadores e estrutura
+  |-- Tickets e ciclo de vida
+  |-- Intervenções e comentários
+  |-- Atribuições e capacidade
+  |-- SLA e calendário institucional
+  |-- Relatórios e exportações
+  |-- Auditoria e notificações
+      |
+      +---- PostgreSQL
+      |
+      +---- Armazenamento privado de anexos
+      |
+      +---- Serviço de e-mail/notificações
+```
 
-Recomenda-se começar com um **monólito modular**: uma aplicação Next.js com interface e API no mesmo projecto, ligada a PostgreSQL através de uma camada de acesso a dados.
+O GitHub Pages não executa código servidor, Route Handlers, jobs ou acesso privado à base de dados. Segredos, credenciais e ligação PostgreSQL existem exclusivamente no backend.
 
-    Navegador
-       | HTTPS
-       v
-    Aplicação Support_MS (Next.js)
-       |-- Interface por perfil
-       |-- Autenticação e sessões
-       |-- API / validação
-       |-- Regras de tickets e SLA
-       |-- Autorização RBAC
-       |-- Auditoria
-       v
-    PostgreSQL
-       |-- Utilizadores e sessões
-       |-- Estrutura institucional
-       |-- Tickets e intervenções
-       |-- Políticas e calendários SLA
-       |-- Histórico de auditoria
+## 3. Tecnologias alvo
 
-### Componentes
-
-| Camada | Responsabilidade |
+| Camada | Tecnologia |
 |---|---|
-| Interface Next.js | Páginas, formulários e painéis responsivos |
-| API/Route Handlers | Receber pedidos, validar dados e devolver respostas |
-| Serviços de domínio | Regras de tickets, atribuições, SLA e relatórios |
-| Autorização | Verificar perfil, propriedade e permissões no servidor |
-| Prisma ORM | Acesso tipado à base de dados e migrações |
-| PostgreSQL | Persistência relacional partilhada |
-| Auditoria | Registar actor, operação, entidade, data e alterações relevantes |
+| Frontend | Next.js 16, React 19, TypeScript |
+| Hosting frontend | GitHub Pages |
+| Backend | Node.js 22 + NestJS (monólito modular) |
+| API | REST, JSON, versionada em /api/v1 |
+| Base de dados | PostgreSQL |
+| ORM/migrações | Prisma |
+| Validação | DTOs + class-validator / class-transformer |
+| Autenticação | Sessões seguras ou tokens de curta duração com rotação |
+| Hash de palavras-passe | Argon2id |
+| Anexos | Object storage privado, com URLs temporárias |
+| Testes | Jest, Supertest e testes E2E |
+| CI | GitHub Actions |
 
-A escolha de fornecedor de alojamento e fornecedor PostgreSQL fica pendente. Não se deve guardar credenciais de produção no repositório.
+A escolha do fornecedor de backend, PostgreSQL e object storage permanece independente do código. Não estão aprovados nem configurados fornecedores específicos.
 
-## 3. Módulos de domínio
+## 4. Módulos de domínio
 
-1. **Identidade e acesso:** utilizadores, sessões, perfis, recuperação de conta.
-2. **Estrutura institucional:** faculdades/unidades, departamentos e sectores.
-3. **Gestão de tickets:** abertura, classificação, prioridade, atribuição, estado e encerramento.
-4. **Equipa técnica:** especialidades, disponibilidade e capacidade.
-5. **SLA:** políticas, calendário de expediente, feriados, pausas e métricas.
-6. **Intervenções:** diagnóstico, acções técnicas e comentários.
-7. **Relatórios:** volume, recorrência, tempos e cumprimento de SLA.
-8. **Auditoria:** trilho de operações administrativas e alterações críticas.
+1. **Identity:** autenticação, sessões, recuperação, estado da conta.
+2. **Users:** utilizadores, perfis, equipas, especialidades e disponibilidade.
+3. **Organization:** unidades/faculdades, departamentos e sectores.
+4. **Tickets:** abertura, classificação, prioridade, estado, atribuição e encerramento.
+5. **Ticket Activity:** comentários, diagnóstico, intervenção, pedidos de informação e eventos de estado.
+6. **Assignments:** capacidade máxima, disponibilidade, especialidade e distribuição.
+7. **SLA:** políticas, calendário, feriados, pausas, alertas e escalonamento.
+8. **Knowledge Base:** artigos, categorias, publicação e arquivo.
+9. **Reports:** indicadores por período, departamento, sector, equipamento, categoria, técnico e prioridade.
+10. **Attachments:** upload validado, controlo de acesso e retenção.
+11. **Notifications:** e-mail e notificações internas.
+12. **Audit:** registo append-only das operações relevantes.
 
-## 4. Modelo de dados proposto
+## 5. Modelo de dados
 
-### 4.1 users
-- id UUID, chave primária.
-- name, email (único), password_hash.
+### users
+- id UUID, name, email único, password_hash.
 - role: requester, operator, manager, admin.
 - account_status: active, suspended, pending.
-- department_id, sector_id (quando aplicável).
-- phone, job_title.
+- department_id, sector_id, phone, job_title.
 - created_at, updated_at, last_login_at.
 
-A palavra-passe nunca será guardada em texto simples. A autenticação deverá usar hash forte (Argon2id ou alternativa aprovada), sessões seguras e cookies HttpOnly, Secure e SameSite.
-
-### 4.2 faculties / organizational_units
+### organizational_units
 - id, name, acronym, active.
-- A designação final da unidade institucional deve ser confirmada antes da migração.
 
-### 4.3 departments
-- id, name, faculty_id, active.
+### departments
+- id, name, organizational_unit_id, active.
 
-### 4.4 sectors
+### sectors
 - id, name, department_id, active.
 
-Um funcionário pertence a uma unidade organizacional e pode indicar o sector no registo do ticket. A estrutura deverá permitir vários departamentos e sectores.
-
-### 4.5 tickets
-- id UUID.
-- ticket_number único e legível.
-- title, description, category.
+### tickets
+- id UUID e ticket_number único/legível.
+- title, description, category_id.
 - status: aberto, pendente, em_progresso, resolvido, fechado.
 - priority: baixa, media, alta, urgente.
 - requester_id, assigned_operator_id.
-- department_id, sector_id.
-- equipment_type, equipment_brand, equipment_model, equipment_identifier, location.
-- created_at, updated_at, first_response_at, resolved_at, closed_at.
+- department_id, sector_id e location.
+- equipment_type, equipment_brand, equipment_model, equipment_identifier.
+- created_at, updated_at, first_response_at, resolved_at, closed_at, reopened_at.
 
-A identificação do equipamento continua manual, fornecida pelo funcionário; não é requisito criar inventário de activos nesta fase.
-
-### 4.6 ticket_interventions
+### ticket_activities
 - id, ticket_id, author_id.
-- type: diagnóstico, intervenção, comentário, pedido de informação ou resolução.
+- type: created, comment, diagnosis, intervention, status, assignment, priority, resolution_confirmed, reopened.
 - content, created_at.
-- Registos de intervenção devem ser acrescentados ao histórico; não substituir silenciosamente entradas anteriores.
+- Registos históricos são acrescentados; não substituem intervenções anteriores.
 
-### 4.7 operator_profiles
+### operator_profiles / operator_specialties
 - user_id, availability, max_active_tickets.
-- Especialidades em tabela associativa operator_specialties.
+- Especialidades em tabela associativa.
 
-### 4.8 sla_policies
-- id, priority, response_target_minutes, resolution_target_minutes.
-- calendar_id, active, valid_from, valid_until.
-- As metas iniciais da demonstração não são compromissos institucionais aprovados. Devem ser revistas antes de produção.
+### sla_policies / business_calendars / ticket_sla
+- Metas por prioridade, calendário, timezone, expediente, feriados, excepções, pausas e resultados.
+- O relógio é calculado no servidor e não depende do relógio do navegador.
 
-### 4.9 business_calendars
-- id, name, timezone.
-- business_hours: intervalos por dia da semana.
-- holidays: datas sem expediente.
-- calendar_exceptions: alterações extraordinárias de horário.
+### knowledge_articles
+- id, title, summary, body, category, audience, status, author_id, published_at, updated_at.
 
-O fuso horário institucional deverá ser confirmado. A aplicação deve guardar instantes em UTC e calcular prazos segundo o calendário e fuso configurados.
+### attachments
+- id, ticket_id, activity_id, uploader_id, object_key, original_name, mime_type, size, checksum, created_at.
+- Os object keys não são públicos. Downloads usam autorização e URLs temporárias.
 
-### 4.10 ticket_sla
-- ticket_id, policy_id.
-- response_due_at, resolution_due_at.
-- response_met_at, resolution_met_at.
-- paused_at, accumulated_pause_minutes.
-- response_result, resolution_result.
+### audit_logs
+- id, actor_user_id, action, entity_type, entity_id, before_data, after_data, created_at.
+- Sem palavras-passe, tokens ou dados secretos. Acesso restrito; sem edição pela interface comum.
 
-O prazo é calculado com base na política aplicável e no calendário de expediente, não apenas somando horas corridas à criação.
+## 6. Regras obrigatórias do ciclo de vida
 
-### 4.11 audit_logs
-- id, actor_user_id.
-- action, entity_type, entity_id.
-- before_data, after_data (JSON limitado aos campos necessários).
-- ip_address e user_agent apenas quando justificados pela política de segurança.
-- created_at.
+1. Um solicitante abre tickets e consulta apenas os seus próprios tickets.
+2. Um técnico consulta tickets atribuídos à sua conta e regista diagnóstico/intervenção.
+3. O gestor classifica, define prioridade, atribui, transfere e acompanha a equipa.
+4. O técnico pode marcar como resolvido apenas após registar a solução.
+5. O funcionário solicitante confirma a resolução para encerrar.
+6. O solicitante pode reabrir um ticket encerrado quando o problema persiste ou regressa. A reabertura cria um evento e preserva a resolução anterior.
+7. Cada alteração importante gera um evento de histórico e um registo de auditoria apropriado.
+8. A capacidade do técnico é validada atomicamente no servidor para impedir sobre-atribuição concorrente.
+9. A disponibilidade e especialidade ajudam a recomendar técnicos, mas o gestor mantém controlo da atribuição.
+10. Os relatórios globais são acessíveis ao administrador e ao gestor; o funcionário consulta apenas os seus registos.
 
-O utilizador comum não pode editar ou apagar registos de auditoria. O acesso deve ser restrito e os dados pessoais minimizados.
+## 7. API REST proposta
 
-## 5. Regras de SLA
+Prefixo: `/api/v1`.
 
-1. O relógio começa na criação do ticket, de acordo com a política e calendário aplicáveis.
-2. A primeira resposta é registada quando um técnico efectua uma acção qualificável de resposta; abrir ou editar o ticket não deve contar automaticamente.
-3. A resolução é registada quando o ticket passa para resolvido, com validação no servidor.
-4. O estado pendente poderá suspender o relógio apenas quando o motivo for uma espera externa elegível (por exemplo, informação do solicitante). A regra exacta deve ser configurável e auditada.
-5. Reabrir um ticket não apaga a resolução anterior; deve gerar evento e recalcular/continuar o SLA segundo uma política definida.
-6. O fecho deve preservar o histórico e não apagar intervenções.
-7. O servidor é a fonte oficial do tempo; o relógio do navegador não determina cumprimento.
-
-## 6. API proposta
-
-| Método | Rota | Finalidade |
+| Método | Endpoint | Descrição |
 |---|---|---|
-| POST | /api/auth/login | Iniciar sessão |
-| POST | /api/auth/logout | Terminar sessão |
-| GET | /api/me | Obter utilizador autenticado |
-| GET/POST | /api/tickets | Listar e abrir tickets |
-| GET/PATCH | /api/tickets/:id | Consultar e actualizar ticket |
-| POST | /api/tickets/:id/assign | Atribuir técnico |
-| POST | /api/tickets/:id/interventions | Registar intervenção/resposta |
-| GET | /api/sla/policies | Consultar políticas |
-| POST/PATCH | /api/sla/policies | Gerir políticas (perfil autorizado) |
-| GET/PATCH | /api/sla/calendar | Consultar e configurar calendário |
-| GET | /api/reports/* | Consultar indicadores |
-| GET | /api/admin/audit | Consultar auditoria (acesso restrito) |
+| POST | /auth/login | Autenticar |
+| POST | /auth/logout | Terminar sessão |
+| GET | /me | Sessão e perfil actual |
+| GET/POST | /tickets | Listar / abrir |
+| GET/PATCH | /tickets/:id | Consultar / actualizar |
+| POST | /tickets/:id/assign | Atribuir técnico |
+| POST | /tickets/:id/reopen | Reabrir pelo solicitante |
+| POST | /tickets/:id/confirm-resolution | Confirmar encerramento |
+| GET/POST | /tickets/:id/activities | Histórico / comentário |
+| POST | /tickets/:id/attachments | Upload de anexo |
+| GET | /operators | Consultar equipa |
+| GET/POST/PATCH | /organization/* | Gerir estrutura |
+| GET/POST/PATCH | /sla/* | Políticas e calendário |
+| GET/POST/PATCH | /knowledge/* | Base de conhecimento |
+| GET | /reports/* | Relatórios |
+| GET | /admin/audit | Auditoria restrita |
 
-Todas as rotas devem validar sessão, autorização, esquema de entrada e propriedade do recurso no servidor. Não confiar em role, IDs ou permissões enviados pelo navegador.
+Todas as rotas validam sessão, papel, propriedade do recurso, estado actual e esquema de entrada no servidor. O frontend não é uma fronteira de segurança.
 
-## 7. Matriz de acesso inicial
+## 8. Segurança
 
-| Operação | Solicitante | Técnico | Gestor | Administrador |
-|---|---:|---:|---:|---:|
-| Abrir ticket | Sim | Sim | Sim | Sim |
-| Ver tickets próprios | Sim | — | — | — |
-| Ver tickets atribuídos | — | Sim | — | — |
-| Gerir todos os tickets | — | Conforme atribuição | Sim | Sim |
-| Registar intervenção | — | Sim | Sim | Sim |
-| Atribuir técnicos | — | — | Sim | Sim |
-| Gerir equipa técnica | — | — | Sim | Sim |
-| Gerir utilizadores e estrutura | — | — | Conforme política | Sim |
-| Configurar SLA e calendário | — | — | Sim | Sim |
-| Consultar auditoria | — | Próprias acções, se autorizado | Sim | Sim |
+- HTTPS obrigatório e CORS limitado ao domínio publicado.
+- Argon2id para palavras-passe; nunca guardar passwords em texto simples.
+- Cookies HttpOnly, Secure, SameSite e protecção CSRF quando aplicável.
+- Expiração, revogação e rotação de sessões.
+- Rate limiting, bloqueio progressivo e logs de autenticação.
+- DTO validation, limites de payload e sanitização de conteúdo.
+- Verificação de tipo real, tamanho e conteúdo de anexos; antivírus quando disponível.
+- RBAC e autorização por propriedade em cada endpoint.
+- Segredos apenas em variáveis de ambiente do alojamento.
+- Backups automáticos, retenção definida e testes de restauro.
+- Logs sem segredos e dados pessoais desnecessários.
+- Ambientes separados para desenvolvimento, teste e produção.
+- Não migrar contas de demonstração nem passwords de teste para produção.
 
-A matriz é uma proposta inicial. A autorização efectiva será implementada e testada no servidor, não apenas escondendo botões.
+## 9. Integração frontend
 
-## 8. Segurança e operação
+O frontend deverá usar um cliente API único configurado por `NEXT_PUBLIC_API_BASE_URL`. O valor deve ser definido no workflow de publicação. A camada de dados deverá permitir trocar a persistência local de demonstração pela API sem espalhar chamadas fetch por componentes.
 
-- HTTPS obrigatório.
-- Segredos e URLs de base de dados em variáveis de ambiente do alojamento.
-- Hash de palavras-passe; nunca persistir palavras-passe no browser.
-- Cookies de sessão seguros, expiração e revogação.
-- Protecção CSRF quando aplicável, rate limiting e mensagens de autenticação que não revelem se um e-mail existe.
-- Validação de entrada no servidor e consultas parametrizadas via ORM.
-- Princípio do menor privilégio para perfis e credenciais da base de dados.
-- Registo de operações críticas sem armazenar palavras-passe, tokens ou dados sensíveis.
-- Backups automáticos, política de retenção e teste de restauração.
-- Migrações versionadas e ambiente de teste separado da produção.
-- Não migrar utilizadores e palavras-passe de demonstração para produção.
+Durante a transição, a interface deve identificar claramente o modo demonstração e nunca misturar dados locais com dados de produção.
 
-## 9. Plano de implementação por fases
+## 10. Decisões operacionais ainda necessárias
 
-### Fase 1 — Preparação
-- Confirmar fornecedor de alojamento e PostgreSQL.
-- Confirmar fuso horário, expediente, feriados e regras de pausa SLA.
-- Definir política de retenção e responsáveis pelos dados.
+- Fornecedor e URL do backend.
+- Fornecedor e credenciais PostgreSQL (configuradas fora do repositório).
+- Domínio final e origens CORS.
+- Fuso horário institucional.
+- Dias e horas de expediente.
+- Feriados e regras de pausa de SLA.
+- Canal de e-mail e política de notificações.
+- Política de retenção de tickets, anexos e auditoria.
 
-### Fase 2 — Fundação do backend
-- Configurar Prisma e PostgreSQL.
-- Criar migrações e dados de referência.
-- Criar autenticação real, sessões e autorização server-side.
-- Criar testes de integração para acesso por perfil.
-
-### Fase 3 — Tickets e intervenções
-- Substituir localStorage por API.
-- Implementar abertura, consulta, atribuição, actualização e histórico.
-- Aplicar regras de acesso por solicitante, técnico e gestor.
-
-### Fase 4 — SLA e auditoria
-- Implementar calendários, feriados, pausas e cálculo de prazos no servidor.
-- Criar eventos de resposta e resolução.
-- Criar auditoria e testes de fronteira de horário.
-
-### Fase 5 — Relatórios e migração
-- Criar relatórios a partir dos dados centralizados.
-- Importar apenas dados de demonstração seleccionados e revistos, se necessário.
-- Fazer testes de segurança, cópia de segurança e recuperação.
-- Só então disponibilizar o sistema para utilização institucional.
-
-## 10. Decisões ainda necessárias
-
-Antes de activar o backend real, confirmar:
-1. **Alojamento:** manter demonstração no GitHub Pages e publicar o backend noutro serviço, ou migrar a aplicação completa para alojamento compatível com Next.js.
-2. **Base de dados:** PostgreSQL gerido ou PostgreSQL num servidor próprio.
-3. **Expediente:** dias e horas de funcionamento, fuso horário e feriados.
-4. **Pausa SLA:** se tickets pendentes por informação do solicitante suspendem o relógio e em que condições.
-
-Até estas decisões e credenciais estarem definidas, a aplicação publicada continua a ser uma demonstração local, não um serviço institucional multiutilizador.
+Até estas decisões estarem definidas e a segurança testada, o sistema publicado continua a ser uma demonstração.
