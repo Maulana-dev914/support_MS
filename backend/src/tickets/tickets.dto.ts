@@ -19,7 +19,7 @@ export class UpdateTicketStatusDto {
   @IsEnum(TicketStatus) status!: TicketStatus;
   @IsOptional() @IsString() @MaxLength(5000) intervention?: string;
 }
-export class AssignTicketDto {
+export class UpdatePriorityDto {\n  @IsEnum(TicketPriority) priority!: TicketPriority;\n}\nexport class AssignTicketDto {
   @IsUUID() operatorId!: string;
 }
 export class ListTicketsQueryDto {
