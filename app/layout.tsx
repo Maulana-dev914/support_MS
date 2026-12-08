@@ -20,8 +20,8 @@ export const metadata: Metadata = {
     title: "Support_MS",
   },
   icons: {
-    icon: [{ url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/tec-icon-192.png`, sizes: "192x192", type: "image/png" }],
-    apple: [{ url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/tec-icon-192.png`, sizes: "192x192", type: "image/png" }],
+    icon: [{ url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/support-ms-mark.svg`, sizes: "192x192", type: "image/png" }],
+    apple: [{ url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/support-ms-mark.svg`, sizes: "192x192", type: "image/png" }],
   },
 };
 
