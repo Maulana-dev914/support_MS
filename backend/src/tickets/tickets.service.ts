@@ -1,7 +1,7 @@
 import {
   BadRequestException, ForbiddenException, Injectable, NotFoundException,
 } from "@nestjs/common";
-import { Prisma, TicketActivityType, TicketStatus, UserRole } from "@prisma/client";
+import { Prisma, TicketActivityType, TicketPriority, TicketStatus, UserRole } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { PrismaService } from "../prisma/prisma.service";
@@ -117,7 +117,7 @@ export class TicketsService {
     });
   }
 
-  async assign(actor: AuthenticatedUser, id: string, operatorId: string) {
+  async updatePriority(actor: AuthenticatedUser, id: string, priority: TicketPriority) {\n    const ticket = await this.prisma.ticket.findUnique({ where: { id } });\n    if (!ticket) throw new NotFoundException("Ticket não encontrado.");\n    const updated = await this.prisma.ticket.update({ where: { id }, data: { priority } });\n    await this.prisma.$transaction([\n      this.prisma.ticketActivity.create({ data: { ticketId: id, authorId: actor.id, type: TicketActivityType.priority, content: "Prioridade alterada para " + priority + "." } }),\n      this.prisma.auditLog.create({ data: { actorId: actor.id, action: "ticket.priority_changed", entityType: "ticket", entityId: id, beforeData: { priority: ticket.priority }, afterData: { priority } } }),\n    ]);\n    return updated;\n  }\n\n  async assign(actor: AuthenticatedUser, id: string, operatorId: string) {
     const ticket = await this.prisma.ticket.findUnique({ where: { id } });
     if (!ticket) throw new NotFoundException("Ticket não encontrado.");
     return this.prisma.$transaction(async (tx) => {
@@ -129,7 +129,7 @@ export class TicketsService {
         throw new BadRequestException("Técnico inexistente, inactivo ou indisponível.");
       }
       const activeCount = await tx.ticket.count({
-        where: { assignedOperatorId: operatorId, status: { in: [TicketStatus.aberto, TicketStatus.pendente, TicketStatus.em_progresso] } },
+        where: { assignedOperatorId: operatorId, id: { not: id }, status: { in: [TicketStatus.aberto, TicketStatus.pendente, TicketStatus.em_progresso] } },
       });
       if (activeCount >= operator.operatorProfile.maxActiveTickets) throw new BadRequestException("O técnico atingiu o limite de tickets activos.");
       const updated = await tx.ticket.update({ where: { id }, data: { assignedOperatorId: operatorId } });
