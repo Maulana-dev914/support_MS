@@ -95,11 +95,13 @@ export function updateTicket(
         : nextStatus === "em_progresso" || nextStatus === "resolvido" || nextStatus === "fechado"
           ? now
           : ticket.firstResponseAt,
-      resolvedAt: hasResolution
-        ? ticket.resolvedAt
-        : nextStatus === "resolvido" || nextStatus === "fechado"
-          ? now
-          : ticket.resolvedAt,
+      resolvedAt: Object.prototype.hasOwnProperty.call(changes, "resolvedAt")
+        ? changes.resolvedAt
+        : hasResolution
+          ? ticket.resolvedAt
+          : nextStatus === "resolvido" || nextStatus === "fechado"
+            ? now
+            : ticket.resolvedAt,
       updatedAt: now,
     };
   });
