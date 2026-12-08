@@ -13,7 +13,7 @@ import { AssignTicketDto, CreateActivityDto, CreateTicketDto, ListTicketsQueryDt
 export class TicketsService {
   constructor(private readonly prisma: PrismaService, private readonly sla: SlaService, private readonly mail: MailService) {}
 
-  private async notifyTicket(ticketId: string, event: "created" | "assigned" | "resolved" | "closed" | "reopened", actorRole?: UserRole) {
+  private async notifyTicket(ticketId: string, event: "created" | "assigned" | "status" | "resolved" | "closed" | "reopened", actorRole?: UserRole) {
     try {
       const ticket = await this.prisma.ticket.findUnique({
         where: { id: ticketId },
@@ -35,7 +35,7 @@ export class TicketsService {
       };
       if (event === "created") add(ticket.requester);
       if (event === "assigned") { add(ticket.requester); add(ticket.assignedOperator); }
-      if (event === "resolved") add(ticket.requester);
+      if (event === "status" || event === "resolved") add(ticket.requester);
       if (event === "closed") add(ticket.assignedOperator);
       if (event === "reopened") { add(ticket.requester); add(ticket.assignedOperator); }
       managers.forEach((manager) => recipients.add(manager.email));
