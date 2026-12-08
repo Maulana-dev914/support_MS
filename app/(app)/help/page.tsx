@@ -1,5 +1,5 @@
-import { PageShell } from "@/components/layout/page-shell";
+import { InsightsPage } from "@/components/insights/insights-pages";
 
 export default function Page() {
-  return <PageShell />;
+  return <InsightsPage kind="help" />;
 }
