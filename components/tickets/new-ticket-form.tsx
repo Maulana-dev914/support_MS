@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Info, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -43,6 +43,8 @@ export function NewTicketForm() {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
   const [departmentId, setDepartmentId] = useState(user?.departmentId ?? "");
+  const [departmentOptions, setDepartmentOptions] = useState(departments);
+  const [sectorOptions, setSectorOptions] = useState<{ id: string; name: string; departmentId: string }[]>([]);
   const [sectorName, setSectorName] = useState(user?.sectorName ?? "");
   const [equipmentType, setEquipmentType] = useState("");
   const [equipmentBrand, setEquipmentBrand] = useState("");
@@ -139,14 +141,17 @@ export function NewTicketForm() {
             <Label htmlFor="ticket-department">Departamento *</Label>
             <select id="ticket-department" className={fieldClass} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required>
               <option value="">Seleccione o departamento</option>
-              {departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              {departmentOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="ticket-sector">Sector / secção</Label>
-            <Input id="ticket-sector" value={sectorName} onChange={(e) => setSectorName(e.target.value)} placeholder="Ex.: Secretaria, Contabilidade" />
+            <input id="ticket-sector" list="ticket-sector-options" className={fieldClass} value={sectorName} onChange={(e) => setSectorName(e.target.value)} placeholder="Seleccione ou indique o sector" />
+            <datalist id="ticket-sector-options">
+              {sectorOptions.filter((item) => item.departmentId === departmentId).map((item) => <option key={item.id} value={item.name} />)}
+            </datalist>
           </div>
           <div className="space-y-2">
             <Label htmlFor="ticket-location">Localização *</Label>
