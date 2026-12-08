@@ -69,8 +69,8 @@ export function SlaManagement() {
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(0);
 
+  useEffect(() => { setNow(Date.now()); }, []);
   useEffect(() => {
-    setNow(Date.now());
     if (!isApiMode) {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -106,7 +106,7 @@ export function SlaManagement() {
       setApiStates(mapped);
     }).catch(() => { if (active) setNotice("Não foi possível carregar as políticas e os prazos SLA da API."); });
     return () => { active = false; };
-  }, [isApiMode, tickets]);
+  }, [isApiMode, tickets, now]);
 
   const rows = useMemo(() => tickets.map((ticket) => ({
     ticket,
@@ -141,6 +141,8 @@ export function SlaManagement() {
         if (id) await apiRequest("/api/v1/sla/policies/" + id, { method: "PATCH", body: JSON.stringify(payload) });
         else await apiRequest("/api/v1/sla/policies", { method: "POST", body: JSON.stringify({ priority, ...payload }) });
       }
+      const refreshed = await apiRequest<Array<{ id: string; priority: TicketPriority }>>("/api/v1/sla/policies");
+      setPolicyIds(Object.fromEntries(refreshed.map((row) => [row.priority, row.id])));
       setNotice("Políticas SLA actualizadas no servidor.");
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : "Não foi possível guardar as políticas SLA.");
