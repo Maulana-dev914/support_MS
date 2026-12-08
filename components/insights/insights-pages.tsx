@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useTickets } from "@/components/providers/ticket-provider";
 import { getDepartment } from "@/lib/mock/data";
