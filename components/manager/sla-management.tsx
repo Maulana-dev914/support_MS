@@ -12,6 +12,9 @@ import type { Ticket, TicketPriority } from "@/lib/types";
 
 type Target = { responseHours: number; resolutionHours: number };
 type Policies = Record<TicketPriority, Target>;
+type SlaCalendar = { id: string; name: string; timezone: string; hours: Array<{ weekday: number; startTime: string; endTime: string; active: boolean }>; holidays: Array<{ id: string; date: string; name: string }> };
+type CalendarHour = { startTime: string; endTime: string; active: boolean };
+const weekdays = [{ value: 1, label: "Segunda-feira" }, { value: 2, label: "Terça-feira" }, { value: 3, label: "Quarta-feira" }, { value: 4, label: "Quinta-feira" }, { value: 5, label: "Sexta-feira" }, { value: 6, label: "Sábado" }, { value: 0, label: "Domingo" }];
 type SlaState = "cumprido" | "em_risco" | "atrasado" | "pendente";
 const STORAGE_KEY = "support-ms-sla-policies";
 const defaults: Policies = {
@@ -63,6 +66,14 @@ export function SlaManagement() {
   const { isApiMode } = useAuth();
   const { tickets } = useTickets();
   const [policyIds, setPolicyIds] = useState<Partial<Record<TicketPriority, string>>>({});
+  const [policyCalendars, setPolicyCalendars] = useState<Partial<Record<TicketPriority, string>>>({});
+  const [calendars, setCalendars] = useState<SlaCalendar[]>([]);
+  const [selectedCalendarId, setSelectedCalendarId] = useState("");
+  const [calendarName, setCalendarName] = useState("");
+  const [calendarTimezone, setCalendarTimezone] = useState("Africa/Maputo");
+  const [calendarHours, setCalendarHours] = useState<Record<number, CalendarHour>>(() => Object.fromEntries(weekdays.map((day) => [day.value, { startTime: "09:00", endTime: "17:00", active: day.value >= 1 && day.value <= 5 }])));
+  const [holidayDate, setHolidayDate] = useState("");
+  const [holidayName, setHolidayName] = useState("");
   const [apiStates, setApiStates] = useState<Record<string, { response: SlaState; resolution: SlaState; responseDue: number; resolutionDue: number }>>({});
   const [policies, setPolicies] = useState<Policies>(defaults);
   const [filter, setFilter] = useState("todos");
@@ -79,7 +90,7 @@ export function SlaManagement() {
       return;
     }
     let active = true;
-    const policiesRequest = apiRequest<Array<{ id: string; priority: TicketPriority; responseTargetMinutes: number; resolutionTargetMinutes: number }>>("/api/v1/sla/policies");
+    const policiesRequest = apiRequest<Array<{ id: string; priority: TicketPriority; responseTargetMinutes: number; resolutionTargetMinutes: number; businessCalendarId?: string | null }>>("/api/v1/sla/policies");
     const statesRequest = Promise.all(tickets.map((ticket) =>
       apiRequest<Record<string, any>>("/api/v1/sla/tickets/" + ticket.id)
         .then((value) => ({ id: ticket.id, value }))
@@ -93,7 +104,9 @@ export function SlaManagement() {
         nextPolicies[row.priority] = { responseHours: row.responseTargetMinutes / 60, resolutionHours: row.resolutionTargetMinutes / 60 };
         ids[row.priority] = row.id;
       });
-      setPolicies(nextPolicies); setPolicyIds(ids);
+      const assignedCalendars: Partial<Record<TicketPriority, string>> = {};
+      rows.forEach((row) => { if (row.businessCalendarId) assignedCalendars[row.priority] = row.businessCalendarId; });
+      setPolicies(nextPolicies); setPolicyIds(ids); setPolicyCalendars(assignedCalendars);
       const mapped: Record<string, { response: SlaState; resolution: SlaState; responseDue: number; resolutionDue: number }> = {};
       states.forEach((entry: any) => {
         const value = entry.value;
@@ -128,6 +141,60 @@ export function SlaManagement() {
     if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 720) return;
     setPolicies((current) => ({ ...current, [priority]: { ...current[priority], [key]: parsed } }));
   }
+  async function refreshCalendars() {
+    const rows = await apiRequest<SlaCalendar[]>("/api/v1/sla/calendars");
+    setCalendars(rows);
+    if (!selectedCalendarId && rows.length) setSelectedCalendarId(rows[0].id);
+  }
+  useEffect(() => {
+    if (!isApiMode) { setCalendars([]); return; }
+    let active = true;
+    void apiRequest<SlaCalendar[]>("/api/v1/sla/calendars")
+      .then((rows) => { if (active) { setCalendars(rows); if (rows.length) setSelectedCalendarId((current) => current || rows[0].id); } })
+      .catch((cause) => { if (active) setNotice(cause instanceof Error ? cause.message : "Não foi possível carregar os calendários SLA."); });
+    return () => { active = false; };
+  }, [isApiMode]);
+  const selectedCalendar = calendars.find((calendar) => calendar.id === selectedCalendarId);
+  useEffect(() => {
+    if (!selectedCalendar) return;
+    setCalendarHours(Object.fromEntries(weekdays.map((day) => {
+      const saved = selectedCalendar.hours.find((hour) => hour.weekday === day.value);
+      return [day.value, saved ? { startTime: saved.startTime, endTime: saved.endTime, active: saved.active } : { startTime: "09:00", endTime: "17:00", active: false }];
+    })));
+  }, [selectedCalendarId, calendars]);
+  async function createCalendar(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      const created = await apiRequest<SlaCalendar>("/api/v1/sla/calendars", { method: "POST", body: JSON.stringify({ name: calendarName.trim(), timezone: calendarTimezone.trim() }) });
+      await refreshCalendars();
+      setSelectedCalendarId(created.id);
+      setCalendarName("");
+      setNotice("Calendário criado.");
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível criar o calendário."); }
+  }
+  async function saveCalendarHours() {
+    if (!selectedCalendarId) return;
+    try {
+      await Promise.all(weekdays.map((day) => apiRequest("/api/v1/sla/calendars/" + selectedCalendarId + "/hours", {
+        method: "POST",
+        body: JSON.stringify({ weekday: day.value, ...calendarHours[day.value] }),
+      })));
+      await refreshCalendars();
+      setNotice("Horário semanal guardado.");
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível guardar o horário semanal."); }
+  }
+  async function addCalendarHoliday(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedCalendarId) return;
+    try {
+      await apiRequest("/api/v1/sla/calendars/" + selectedCalendarId + "/holidays", {
+        method: "POST", body: JSON.stringify({ date: holidayDate, name: holidayName.trim() }),
+      });
+      await refreshCalendars();
+      setHolidayDate(""); setHolidayName("");
+      setNotice("Feriado adicionado ao calendário.");
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível adicionar o feriado."); }
+  }
   async function savePolicies() {
     if (!isApiMode) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(policies));
@@ -139,6 +206,7 @@ export function SlaManagement() {
         const payload = {
           responseTargetMinutes: Math.round(policies[priority].responseHours * 60),
           resolutionTargetMinutes: Math.round(policies[priority].resolutionHours * 60),
+          businessCalendarId: policyCalendars[priority] || null,
         };
         const id = policyIds[priority];
         if (id) await apiRequest("/api/v1/sla/policies/" + id, { method: "PATCH", body: JSON.stringify(payload) });
@@ -162,9 +230,43 @@ export function SlaManagement() {
       {[{ label: "Tickets activos com SLA", value: active.length, icon: Clock3 }, { label: "Prazos ultrapassados", value: overdue, icon: AlertTriangle }, { label: "Próximos do limite", value: atRisk, icon: AlertTriangle }, { label: "Cumprimento de resolução", value: compliance + "%", icon: ShieldCheck }].map((item) => <Card key={item.label} size="sm"><CardContent className="flex items-center justify-between pt-3"><div><p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-1 text-2xl font-semibold">{item.value}</p></div><item.icon className="size-5 text-muted-foreground" /></CardContent></Card>)}
     </div>
     <Card><CardHeader><CardTitle>Políticas por prioridade</CardTitle><CardDescription>Valores iniciais meramente indicativos. Ajuste-os conforme os compromissos de serviço da instituição. Os tempos são expressos em horas.</CardDescription></CardHeader><CardContent className="space-y-3">
-      <div className="hidden grid-cols-[1fr_1fr_1fr] gap-3 px-1 text-xs font-medium text-muted-foreground sm:grid"><span>Prioridade</span><span>Tempo máximo de resposta (h)</span><span>Tempo máximo de resolução (h)</span></div>
-      {priorities.map((p) => <div key={p.value} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_1fr] sm:items-center"><p className="font-medium">{p.label}</p><label className="space-y-1 text-xs text-muted-foreground sm:text-sm"><span className="sm:hidden">Resposta (horas)</span><Input aria-label={"Resposta SLA " + p.label} type="number" min="0.01" max="720" step="0.25" className={field} value={policies[p.value].responseHours} onChange={(e) => updatePolicy(p.value, "responseHours", e.target.value)} /></label><label className="space-y-1 text-xs text-muted-foreground sm:text-sm"><span className="sm:hidden">Resolução (horas)</span><Input aria-label={"Resolução SLA " + p.label} type="number" min="0.01" max="720" step="0.25" className={field} value={policies[p.value].resolutionHours} onChange={(e) => updatePolicy(p.value, "resolutionHours", e.target.value)} /></label></div>)}
+      <div className="hidden grid-cols-[1fr_1fr_1fr_1.2fr] gap-3 px-1 text-xs font-medium text-muted-foreground sm:grid"><span>Prioridade</span><span>Tempo máximo de resposta (h)</span><span>Tempo máximo de resolução (h)</span><span>Calendário de trabalho</span></div>
+      {priorities.map((p) => <div key={p.value} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_1fr_1.2fr] sm:items-center"><p className="font-medium">{p.label}</p><label className="space-y-1 text-xs text-muted-foreground sm:text-sm"><span className="sm:hidden">Resposta (horas)</span><Input aria-label={"Resposta SLA " + p.label} type="number" min="0.01" max="720" step="0.25" className={field} value={policies[p.value].responseHours} onChange={(e) => updatePolicy(p.value, "responseHours", e.target.value)} /></label><label className="space-y-1 text-xs text-muted-foreground sm:text-sm"><span className="sm:hidden">Resolução (horas)</span><Input aria-label={"Resolução SLA " + p.label} type="number" min="0.01" max="720" step="0.25" className={field} value={policies[p.value].resolutionHours} onChange={(e) => updatePolicy(p.value, "resolutionHours", e.target.value)} /></label><label className="space-y-1 text-xs text-muted-foreground sm:text-sm"><span className="sm:hidden">Calendário</span><select aria-label={"Calendário SLA " + p.label} className={field} value={policyCalendars[p.value] ?? ""} onChange={(e) => setPolicyCalendars((current) => ({ ...current, [p.value]: e.target.value }))}><option value="">24/7 · sem calendário</option>{calendars.map((calendar) => <option key={calendar.id} value={calendar.id}>{calendar.name}</option>)}</select></label></div>)}
       <div className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><p>As metas são contadas a partir da data de criação do ticket. O estado de resposta só é confirmado quando existe registo de primeira resposta; o estado de resolução depende da data de resolução.</p></div>
+    </CardContent></Card>
+    <Card><CardHeader><CardTitle>Calendários, horários e feriados</CardTitle><CardDescription>Configure os dias úteis, o fuso horário e os feriados que serão usados para calcular os prazos SLA.</CardDescription></CardHeader><CardContent className="space-y-4">
+      {isApiMode ? <>
+        <form onSubmit={(event) => void createCalendar(event)} className="grid gap-2 sm:grid-cols-[1.3fr_1fr_auto]">
+          <Input required minLength={2} maxLength={120} value={calendarName} onChange={(event) => setCalendarName(event.target.value)} placeholder="Nome do calendário, ex.: Horário institucional" />
+          <Input required value={calendarTimezone} onChange={(event) => setCalendarTimezone(event.target.value)} placeholder="Fuso horário IANA, ex.: Africa/Maputo" />
+          <Button type="submit">Criar calendário</Button>
+        </form>
+        {calendars.length > 0 ? <>
+          <label className="block max-w-xl space-y-1 text-sm"><span className="text-muted-foreground">Calendário seleccionado</span><select className={field} value={selectedCalendarId} onChange={(event) => setSelectedCalendarId(event.target.value)}>{calendars.map((calendar) => <option key={calendar.id} value={calendar.id}>{calendar.name} · {calendar.timezone}</option>)}</select></label>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Horário semanal</p>
+            {weekdays.map((day) => <div key={day.value} className="grid items-center gap-2 rounded-lg border p-3 sm:grid-cols-[1.2fr_0.7fr_1fr_1fr]">
+              <span className="text-sm font-medium">{day.label}</span>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={calendarHours[day.value]?.active ?? false} onChange={(event) => setCalendarHours((current) => ({ ...current, [day.value]: { ...current[day.value], active: event.target.checked } }))} /> Dia útil</label>
+              <label className="space-y-1 text-xs text-muted-foreground"><span>Início</span><Input type="time" className={field} value={calendarHours[day.value]?.startTime ?? "09:00"} onChange={(event) => setCalendarHours((current) => ({ ...current, [day.value]: { ...current[day.value], startTime: event.target.value } }))} /></label>
+              <label className="space-y-1 text-xs text-muted-foreground"><span>Fim</span><Input type="time" className={field} value={calendarHours[day.value]?.endTime ?? "17:00"} onChange={(event) => setCalendarHours((current) => ({ ...current, [day.value]: { ...current[day.value], endTime: event.target.value } }))} /></label>
+            </div>)}
+            <Button variant="outline" onClick={() => void saveCalendarHours()}>Guardar horário semanal</Button>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <form onSubmit={(event) => void addCalendarHoliday(event)} className="space-y-2 rounded-lg border p-3">
+              <p className="text-sm font-medium">Adicionar feriado</p>
+              <Input required type="date" value={holidayDate} onChange={(event) => setHolidayDate(event.target.value)} />
+              <Input required minLength={2} maxLength={120} value={holidayName} onChange={(event) => setHolidayName(event.target.value)} placeholder="Nome do feriado" />
+              <Button type="submit" size="sm">Adicionar feriado</Button>
+            </form>
+            <div className="space-y-2 rounded-lg border p-3">
+              <p className="text-sm font-medium">Feriados registados</p>
+              {selectedCalendar?.holidays.length ? selectedCalendar.holidays.map((holiday) => <div key={holiday.id} className="flex justify-between gap-3 border-b py-1 text-sm last:border-0"><span>{holiday.name}</span><span className="text-muted-foreground">{new Date(holiday.date).toLocaleDateString("pt-PT", { timeZone: "UTC" })}</span></div>) : <p className="text-sm text-muted-foreground">Nenhum feriado registado.</p>}
+            </div>
+          </div>
+        </> : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Crie o primeiro calendário para configurar horários e feriados.</p>}
+      </> : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">A gestão de calendários e feriados está disponível quando o backend estiver ligado. Na demonstração, são usados prazos indicativos.</p>}
     </CardContent></Card>
     <Card><CardHeader className="gap-3"><div><CardTitle>Acompanhamento dos tickets</CardTitle><CardDescription>Estado dos prazos calculado pelo calendário e pelos registos da API.</CardDescription></div><select aria-label="Filtrar tickets SLA" className={field + " sm:max-w-xs"} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="todos">Todos os tickets</option><option value="atrasados">Com prazo ultrapassado</option><option value="risco">Em risco</option>{priorities.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></CardHeader><CardContent><div className="space-y-3">{visible.map(({ ticket, response, resolution, responseDue, resolutionDue }) => {
       const closed = ["resolvido", "fechado"].includes(ticket.status);

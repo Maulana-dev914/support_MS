@@ -73,6 +73,29 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     });
     expect(sector.response.status).toBe(201);
 
+    const calendar = await request("/sla/calendars", {
+      method: "POST", headers: bearer(adminToken),
+      body: JSON.stringify({ name: "QA Business Calendar " + suffix, timezone: "Africa/Maputo" }),
+    });
+    expect(calendar.response.status).toBe(201);
+    for (const weekday of [1, 2, 3, 4, 5]) {
+      const hours = await request("/sla/calendars/" + calendar.body.id + "/hours", {
+        method: "POST", headers: bearer(adminToken),
+        body: JSON.stringify({ weekday, startTime: "09:00", endTime: "17:00", active: true }),
+      });
+      expect(hours.response.status).toBe(201);
+    }
+    const holiday = await request("/sla/calendars/" + calendar.body.id + "/holidays", {
+      method: "POST", headers: bearer(adminToken),
+      body: JSON.stringify({ date: new Date().toISOString().slice(0, 10), name: "Feriado QA" }),
+    });
+    expect(holiday.response.status).toBe(201);
+    const slaPolicy = await request("/sla/policies", {
+      method: "POST", headers: bearer(adminToken),
+      body: JSON.stringify({ priority: "alta", responseTargetMinutes: 60, resolutionTargetMinutes: 480, businessCalendarId: calendar.body.id }),
+    });
+    expect(slaPolicy.response.status).toBe(201);
+
     const requesterEmail = "requester-" + suffix + "@example.com";
     const operatorEmail = "operator-" + suffix + "@example.com";
     const secondRequesterEmail = "other-" + suffix + "@example.com";
@@ -119,6 +142,15 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     });
     expect(ticketResponse.response.status).toBe(201);
     const ticketId = ticketResponse.body.id as string;
+    const priority = await request("/tickets/" + ticketId + "/priority", {
+      method: "PATCH", headers: bearer(adminToken),
+      body: JSON.stringify({ priority: "alta" }),
+    });
+    expect(priority.response.status).toBe(200);
+    const ticketSla = await request("/sla/tickets/" + ticketId, { headers: bearer(requesterSession.body.accessToken) });
+    expect(ticketSla.response.status).toBe(200);
+    expect(ticketSla.body.configured).toBe(true);
+    expect(ticketSla.body.policy.businessCalendarId).toBe(calendar.body.id);
 
     const forbidden = await request("/tickets/" + ticketId, { headers: bearer(otherSession.body.accessToken) });
     expect(forbidden.response.status).toBe(403);
@@ -166,5 +198,48 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     expect(details.body.diagnosis).toContain("Diagnóstico");
     expect(details.body.intervention).toContain("Adaptador");
     expect(details.body.activities.length).toBeGreaterThanOrEqual(6);
+
+    const report = await request("/reports/summary?category=Networks%20and%20Internet", {
+      headers: bearer(adminToken),
+    });
+    expect(report.response.status).toBe(200);
+    expect(report.body.totals.total).toBe(1);
+    expect(report.body.byCategory).toEqual([{ category: "Networks and Internet", count: 1 }]);
+
+    const article = await request("/knowledge", {
+      method: "POST", headers: bearer(operatorSession.body.accessToken),
+      body: JSON.stringify({
+        title: "Procedimento de rede QA",
+        summary: "Passos de verificação de conectividade para o ambiente de teste.",
+        category: "Redes",
+        body: "1. Confirmar a ligação física.\n2. Validar o endereço IP.\n3. Testar a conectividade.",
+      }),
+    });
+    expect(article.response.status).toBe(201);
+    expect(article.body.status).toBe("draft");
+    const editDraft = await request("/knowledge/" + article.body.id, {
+      method: "PATCH", headers: bearer(operatorSession.body.accessToken),
+      body: JSON.stringify({ summary: "Procedimento de rede actualizado para o ambiente de teste." }),
+    });
+    expect(editDraft.response.status).toBe(200);
+    const forbiddenPublish = await request("/knowledge/" + article.body.id, {
+      method: "PATCH", headers: bearer(operatorSession.body.accessToken),
+      body: JSON.stringify({ status: "published" }),
+    });
+    expect(forbiddenPublish.response.status).toBe(403);
+    const publish = await request("/knowledge/" + article.body.id, {
+      method: "PATCH", headers: bearer(adminToken),
+      body: JSON.stringify({ status: "published" }),
+    });
+    expect(publish.response.status).toBe(200);
+    const archive = await request("/knowledge/" + article.body.id, {
+      method: "PATCH", headers: bearer(adminToken),
+      body: JSON.stringify({ status: "archived" }),
+    });
+    expect(archive.response.status).toBe(200);
+    const hiddenArchived = await request("/knowledge/" + article.body.id, {
+      headers: bearer(requesterSession.body.accessToken),
+    });
+    expect(hiddenArchived.response.status).toBe(403);
   }, 60000);
 });
