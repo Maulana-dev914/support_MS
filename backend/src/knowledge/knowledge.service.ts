@@ -31,7 +31,7 @@ export class KnowledgeService {
     const existing = await this.prisma.knowledgeArticle.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException("Artigo não encontrado.");
     const privileged = user.role === UserRole.admin || user.role === UserRole.manager;
-    if (!privileged && existing.authorId !== user.id) throw new ForbiddenException("Só pode editar os seus próprios artigos.");
+    if (!privileged && (existing.authorId !== user.id || existing.status !== KnowledgeStatus.draft)) throw new ForbiddenException("Só pode editar os seus próprios rascunhos.");
     if (dto.status && !privileged) throw new ForbiddenException("Só o gestor ou administrador pode alterar o estado de publicação.");
     const status = dto.status;
     return this.prisma.knowledgeArticle.update({
