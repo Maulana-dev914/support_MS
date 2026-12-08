@@ -1,4 +1,5 @@
 export type UserRole = "requester" | "manager" | "operator" | "admin";
+export type UserAccountStatus = "active" | "suspended" | "pending";
 
 export type TicketPriority = "baixa" | "media" | "alta" | "urgente";
 export type TicketStatus =
@@ -32,6 +33,7 @@ export interface User {
   phone?: string;
   jobTitle?: string;
   profileComplete: boolean;
+  accountStatus?: UserAccountStatus;
 }
 
 export interface Ticket {
