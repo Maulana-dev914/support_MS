@@ -25,7 +25,7 @@ export class ReportsService {
       this.prisma.ticket.count({ where: { ...where, status: { in: ["aberto", "pendente", "em_progresso"] } } }),
       this.prisma.ticketSla.findMany({
         where: {
-          ticket: { status: { in: ["aberto", "pendente", "em_progresso"] }, ...(start || end ? { createdAt } : {}) },
+          ticket: { is: { status: { in: ["aberto", "pendente", "em_progresso"] }, ...(start || end ? { createdAt } : {}) } },
           OR: [
             { responseMetAt: null, responseDueAt: { lte: atRiskUntil } },
             { resolutionMetAt: null, resolutionDueAt: { lte: atRiskUntil } },
