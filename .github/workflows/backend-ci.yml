@@ -36,6 +36,10 @@ jobs:
           DATABASE_URL: postgresql://support_ms:local-only@localhost:5432/support_ms?schema=public
       - name: Generate Prisma client
         run: npx prisma generate
+      - name: Dependency security report
+        run: |
+          npm audit --json > audit-report.json || true
+          node -e 'const a=require("./audit-report.json"); const v=Object.entries(a.vulnerabilities||{}).map(([name,x])=>({name,severity:x.severity,range:x.range,fixAvailable:x.fixAvailable})); console.log(JSON.stringify(v,null,2)); console.log("Totals:", JSON.stringify(a.metadata?.vulnerabilities||{}));'
       - name: Type-check
         run: npm run typecheck
       - name: Run unit tests
