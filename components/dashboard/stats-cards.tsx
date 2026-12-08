@@ -10,66 +10,42 @@ export interface StatItem {
 }
 
 const toneStyles = {
-  blue: {
-    card: "border-sky-200/80 bg-gradient-to-br from-sky-50 to-white dark:from-sky-950/40 dark:to-card dark:border-sky-900",
-    icon: "bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300",
-    value: "text-sky-900 dark:text-sky-100",
-  },
-  amber: {
-    card: "border-amber-200/80 bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/30 dark:to-card dark:border-amber-900",
-    icon: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    value: "text-amber-900 dark:text-amber-100",
-  },
-  emerald: {
-    card: "border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-950/30 dark:to-card dark:border-emerald-900",
-    icon: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
-    value: "text-emerald-900 dark:text-emerald-100",
-  },
-  violet: {
-    card: "border-violet-200/80 bg-gradient-to-br from-violet-50 to-white dark:from-violet-950/30 dark:to-card dark:border-violet-900",
-    icon: "bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200",
-    value: "text-violet-900 dark:text-violet-100",
-  },
+  blue: "bg-sky-500/10 text-sky-600 dark:text-sky-300",
+  amber: "bg-amber-500/10 text-amber-600 dark:text-amber-300",
+  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
+  violet: "bg-violet-500/10 text-violet-600 dark:text-violet-300",
 };
 
 export function StatsCards({ stats }: { stats: StatItem[] }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {stats.map((s) => {
-        const tone = toneStyles[s.tone ?? "blue"];
-        const Icon = s.icon;
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {stats.map((stat) => {
+        const Icon = stat.icon;
         return (
-          <div
-            key={s.label}
-            className={cn(
-              "group relative overflow-hidden rounded-xl border p-4 shadow-sm transition-shadow hover:shadow-md",
-              tone.card
-            )}
+          <section
+            key={stat.label}
+            className="group relative min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(15,23,42,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_12px_28px_rgba(15,23,42,0.07)] sm:p-5"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
-                  {s.label}
+                <p className="text-xs font-medium tracking-wide text-muted-foreground">
+                  {stat.label}
                 </p>
-                <p className={cn("mt-2 text-3xl font-bold tabular-nums", tone.value)}>
-                  {s.value}
+                <p className="mt-3 text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {stat.value}
                 </p>
-                {s.hint && (
-                  <p className="text-muted-foreground mt-1.5 text-xs dark:text-foreground/70">
-                    {s.hint}
+                {stat.hint && (
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                    {stat.hint}
                   </p>
                 )}
               </div>
-              <div
-                className={cn(
-                  "flex size-11 shrink-0 items-center justify-center rounded-xl",
-                  tone.icon
-                )}
-              >
-                <Icon className="size-5" />
+              <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ring-current/10", toneStyles[stat.tone ?? "blue"])}>
+                <Icon className="size-[18px]" strokeWidth={2} />
               </div>
             </div>
-          </div>
+            <div className="pointer-events-none absolute -bottom-8 -right-6 size-20 rounded-full bg-primary/[0.035] blur-2xl transition-all group-hover:bg-primary/[0.08]" />
+          </section>
         );
       })}
     </div>
