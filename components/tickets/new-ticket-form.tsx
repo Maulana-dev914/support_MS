@@ -90,7 +90,8 @@ export function NewTicketForm() {
       setError("Preencha o assunto, categoria, descrição, departamento e localização.");
       return;
     }
-    const sectorId = sectorOptions.find((item) => item.departmentId === departmentId && item.name === sectorName.trim())?.id ?? user.sectorId;
+    const selectedSector = sectorOptions.find((item) => item.departmentId === departmentId && item.name === sectorName.trim());
+    const sectorId = selectedSector?.id ?? (sectorName.trim() === (user.sectorName ?? "") ? user.sectorId : undefined);
     setIsSaving(true);
     setError("");
     try {
