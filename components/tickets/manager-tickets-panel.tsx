@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useMemo, useState } from "react";
 import { ClipboardList, Search, Save, UserRound, Wrench } from "lucide-react";
-import { loadTickets, updateTicket } from "@/lib/mock/tickets";
+import { addTicketActivity, loadTickets, updateTicket } from "@/lib/mock/tickets";
 import { getDepartment } from "@/lib/mock/data";
 import { useAuth } from "@/components/providers/auth-provider";
 import type { Ticket, TicketPriority, TicketStatus } from "@/lib/types";
@@ -208,7 +209,7 @@ export function ManagerTicketsPanel() {
                       </span>
                     )}
                   </div>
-                  <h4 className="mt-2 font-semibold">{ticket.title}</h4>
+                  <h4 className="mt-2 font-semibold">{ticket.title}</h4>\n                  <Link href={`/tickets/details?id=${encodeURIComponent(ticket.id)}`} className="mt-1 inline-flex text-xs font-medium text-primary hover:underline">Abrir detalhes e histórico →</Link>
                   <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{ticket.description}</p>
                   <p className="mt-2 text-xs text-muted-foreground">
                     {ticket.category ?? "Sem categoria"} · {department?.name ?? "Departamento não identificado"}
