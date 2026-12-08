@@ -25,27 +25,33 @@ function getPageTitle(pathname: string, role: string) {
       }
     }
   }
-  return "Tec Service";
+  return "Support_MS";
 }
 
 export function AppHeader() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const title = user ? getPageTitle(pathname, user.role) : "Tec Service";
+  const title = user ? getPageTitle(pathname, user.role) : "Support_MS";
 
   return (
-    <header className="bg-background/80 backdrop-blur-md sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
-      <SidebarTrigger className="-ml-1">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border/80 bg-background/85 px-3 backdrop-blur-xl sm:px-5">
+      <SidebarTrigger className="-ml-1 size-9 rounded-xl">
         <Menu className="size-5 lg:hidden" />
       </SidebarTrigger>
       <Separator orientation="vertical" className="mr-1 h-6" />
-      <h1 className="min-w-0 flex-1 truncate text-base font-semibold sm:text-lg">
-        {title}
-      </h1>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          Support_MS
+        </p>
+        <h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">
+          {title}
+        </h1>
+      </div>
       <ThemeToggle />
-      <Button variant="ghost" size="sm" onClick={logout} className="gap-1.5">
+      <Button variant="ghost" size="sm" onClick={logout} className="h-9 gap-2 rounded-xl px-2.5 sm:px-3">
         <LogOut className="size-4" />
-        <span className="hidden sm:inline">Sair</span>
+        <span className="hidden sm:inline">Terminar sessão</span>
+        <span className="sr-only sm:hidden">Sair</span>
       </Button>
     </header>
   );

@@ -1,6 +1,6 @@
 # Support_MS — Plano de execução e estado do projecto
 
-**Data:** 08-12-2026  
+**Data:** 09-12-2026  
 **Estado:** execução incremental; demonstração publicada continua separada do backend de produção.
 
 ## Decisões funcionais confirmadas
@@ -30,13 +30,13 @@
 | Base de conhecimento | Conteúdo inicial; gestão editorial pendente |
 | SLA | Regras indicativas locais; calendário real pendente |
 | Utilizadores e estrutura institucional | Gestão demonstrativa local |
-| Backend/API | NestJS com autenticação inicial, RBAC, gestão de utilizadores, estrutura, tickets, actividades e health endpoints; ainda sem DB ligada |
-| PostgreSQL e migrações | Schema Prisma criado e em validação; sem base ligada ou migrações aplicadas |
-| Autenticação Argon2id, sessões rotativas, RBAC e autorização por propriedade | Implementação inicial; falta teste de segurança e decisão final de sessão do browser |
-| Notificações e e-mail | Por implementar |
+| Backend/API | Módulos NestJS iniciais para autenticação, utilizadores, estrutura, tickets, actividades, SLA, relatórios, conhecimento e health; CI valida com PostgreSQL efémero |
+| PostgreSQL e migrações | Migrações Prisma versionadas e aplicadas pelo CI numa base efémera; falta provisionar PostgreSQL persistente para produção |
+| Autenticação Argon2id, sessões rotativas, RBAC e autorização por propriedade | Implementação inicial no backend; recuperação de palavra-passe por token único; falta revisão independente e arquitectura final de sessão do browser |
+| Notificações e e-mail | Eventos de tickets e recuperação implementados no backend; entrega depende de Resend/domínio verificado; sem fila persistente/reenvio |
 | Auditoria centralizada | Por implementar |
 | Anexos privados | Por implementar |
-| Testes automatizados | CI valida Prisma, TypeScript e build; testes de integração/E2E ainda pendentes |
+| Testes automatizados | CI valida schema/migrações PostgreSQL, TypeScript, testes unitários, build e smoke test Docker; E2E e segurança aprofundada pendentes |
 
 ## Fase 1 — Consolidar o frontend
 
@@ -60,12 +60,12 @@
 - [x] Criar scaffold independente NestJS, health checks, CORS allowlist e Helmet.
 - [x] Definir primeiro schema Prisma para PostgreSQL (validação CI em curso).
 - [ ] Configurar PostgreSQL e gestão de segredos.
-- [ ] Criar projecto NestJS e pipeline CI próprio.
-- [x] Criar schema Prisma; [ ] gerar/rever e aplicar migrações com PostgreSQL real.
-- [ ] Implementar autenticação Argon2id e sessões seguras.
-- [ ] Implementar RBAC e autorização por propriedade.
-- [ ] Implementar API de utilizadores, estrutura e tickets.
-- [ ] Implementar intervenções, comentários e histórico append-only.
+- [x] Criar projecto NestJS e pipeline CI próprio.
+- [x] Criar schema Prisma e migrações versionadas; [x] aplicar migrações no PostgreSQL efémero do CI; [ ] aplicar e validar em PostgreSQL persistente.
+- [x] Implementar autenticação Argon2id, sessões rotativas e recuperação de palavra-passe; [ ] concluir revisão de segurança e estratégia final de sessão do browser.
+- [x] Implementar RBAC e autorização por propriedade no backend; [ ] ampliar testes de autorização.
+- [x] Implementar API inicial de utilizadores, estrutura e tickets.
+- [x] Implementar intervenções, comentários e histórico append-only na aplicação.
 - [ ] Implementar anexos privados.
 - [ ] Integrar frontend com API por variável de ambiente e estratégia segura de sessão.
 - [ ] Remover credenciais e autenticação simulada da experiência de produção.
@@ -77,11 +77,11 @@
 - [ ] Transferência e escalonamento.
 - [ ] Calendário institucional, timezone e feriados.
 - [ ] Pausa de SLA e motivos auditados.
-- [ ] Alertas e notificações.
+- [x] Notificações iniciais de tickets e recuperação por e-mail; [ ] alertas SLA, fila persistente e reenvio.
 
 ## Fase 4 — Conhecimento e relatórios
 
-- [ ] CRUD e publicação de artigos.
+- [x] API CRUD/publicação de artigos; [ ] concluir gestão editorial no frontend.
 - [ ] Relatórios por sector, equipamento e técnico.
 - [ ] Comparação de períodos e tendências.
 - [ ] Exportação PDF e Excel.

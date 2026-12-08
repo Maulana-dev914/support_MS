@@ -1,5 +1,3 @@
-"use client";
-
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
@@ -12,8 +10,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <AppSidebar />
         <SidebarInset className="min-w-0 overflow-x-hidden">
           <AppHeader />
-          <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden p-3 sm:p-4 md:p-6">
-            {children}
+          <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-x-hidden p-3 sm:p-5 lg:p-7">
+            <div className="mx-auto w-full min-w-0 max-w-[1600px]">
+              {children}
+            </div>
           </div>
         </SidebarInset>
       </SidebarProvider>
