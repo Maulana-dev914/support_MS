@@ -60,7 +60,7 @@ export function updateTicketPriority(ticketId: string, priority: TicketPriority)
 
 export function updateTicket(
   ticketId: string,
-  changes: Partial<Pick<Ticket, "priority" | "status" | "assignedToUserId" | "diagnosis" | "intervention">>
+  changes: Partial<Pick<Ticket, "priority" | "status" | "assignedToUserId" | "diagnosis" | "intervention" | "resolutionConfirmedAt">>
 ) {
   const tickets = loadTickets();
   const now = new Date().toISOString();
