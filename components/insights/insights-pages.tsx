@@ -57,13 +57,10 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
   const [articleCategory, setArticleCategory] = useState("Procedimentos");
   const [articleBody, setArticleBody] = useState("");\n  const [editingArticleId, setEditingArticleId] = useState("");
   useEffect(() => {
-    if (isApiMode && kind === "knowledge") setKnowledgeArticles([]);\n    if (!isApiMode || kind !== "knowledge") return;
-    void apiRequest<Array<{ id: string; title: string; summary: string; category: string; body: string; status: string }>>("/api/v1/knowledge")
-      .then((rows) => setKnowledgeArticles(rows.map((row) => ({
-        id: row.id, title: row.title, summary: row.summary, category: row.category,
-        level: row.status === "published" ? "Publicado" : "Rascunho",
-        steps: row.body.split(/\r?\n+/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean),
-      }))))
+    if (isApiMode && kind === "knowledge") setKnowledgeArticles([]);
+    if (!isApiMode || kind !== "knowledge") return;
+    void apiRequest<KnowledgeApiArticle[]>("/api/v1/knowledge")
+      .then((rows) => setKnowledgeArticles(mapKnowledgeRows(rows)))
       .catch((cause) => setNotice(cause instanceof Error ? cause.message : "Não foi possível carregar a base de conhecimento."));
   }, [isApiMode, kind]);
   const [query, setQuery] = useState("");
@@ -238,7 +235,7 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
         {isApiMode && a.status === "draft" && (user?.role === "admin" || user?.role === "manager") && <Button size="sm" className="mt-3 mr-2" onClick={()=>void publishKnowledgeArticle(a.id)}>Publicar artigo</Button>}
         {isApiMode && a.status === "published" && (user?.role === "admin" || user?.role === "manager") && <Button size="sm" variant="outline" className="mt-3" onClick={()=>void archiveKnowledgeArticle(a.id)}>Arquivar</Button>}
       </article>)}</div>
-      <p className="text-xs text-muted-foreground">{isApiMode ? "Artigos carregados da base de conhecimento do Support_MS. Gestores e administradores podem criar rascunhos e publicá-los." : "Artigos iniciais demonstrativos."}</p>
+      <p className="text-xs text-muted-foreground">{isApiMode ? "Artigos carregados da base de conhecimento do Support_MS. Técnicos podem criar e editar os seus rascunhos; gestores e administradores podem publicar e arquivar artigos." : "Artigos iniciais demonstrativos."}</p>
     </>}
     {kind==="assets" && <><div className="grid gap-3 sm:grid-cols-3"><Metric label="Equipamentos declarados" value={equipment.filter(e=>e.label!=="Equipamento não identificado").length}/><Metric label="Ocorrências associadas" value={ownTickets.length}/><Metric label="Com identificação em falta" value={ownTickets.filter(t=>!t.equipmentType&&!t.equipmentIdentifier).length}/></div><Section title="Equipamentos identificados nos teus registos" description="Os equipamentos são agrupados a partir das informações que introduziste nos tickets.">{equipment.length?<div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[600px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-3">Equipamento declarado</th><th className="p-3">Ocorrências</th><th className="p-3">Departamento indicado</th><th className="p-3">Último registo</th></tr></thead><tbody>{equipment.map(e=><tr key={e.label} className="border-t"><td className="p-3 font-medium">{e.label}</td><td className="p-3">{e.count}</td><td className="p-3">{e.department}</td><td className="p-3">{dateLabel(e.last)}</td></tr>)}</tbody></table></div>:<p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Ainda não existem equipamentos declarados nos teus tickets.</p>}</Section><Link href="/requester/new-ticket" className="inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Registar ocorrência</Link></>}
     {kind==="history" && <><div className="flex flex-wrap items-center gap-3"><Metric label="Total registado" value={ownTickets.length}/><Metric label="Resolvidos" value={ownTickets.filter(t=>t.status==="resolvido"||t.status==="fechado").length}/><Metric label="Em acompanhamento" value={ownTickets.filter(t=>t.status!=="resolvido"&&t.status!=="fechado").length}/></div><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar por assunto, código ou categoria…" className="h-10 w-full max-w-xl rounded-lg border bg-background px-3 text-sm"/><TicketTable tickets={visibleOwn} onConfirm={confirmResolution}/><p className="text-xs text-muted-foreground">Ao confirmar uma ocorrência resolvida, esta passa ao estado Encerrado. Se a resolução não estiver correcta, contacte a equipa de TI antes de confirmar.</p></>}
