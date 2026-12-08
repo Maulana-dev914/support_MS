@@ -54,7 +54,7 @@ export function ResetPasswordScreen() {
     <section className="bg-muted flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md border-primary/20">
         <CardHeader className="items-center text-center">
-          <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/tec-logo.png`} alt="Support_MS" referrerPolicy="no-referrer" width={222} height={225} className="mx-auto mb-2 size-24 object-contain" />
+          <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/support-ms-mark.svg`} alt="Support_MS" referrerPolicy="no-referrer" width={222} height={225} className="mx-auto mb-2 size-24 object-contain" />
           <CardTitle className="text-primary">Definir nova palavra-passe</CardTitle>
           <CardDescription>O link de recuperação é válido por 30 minutos e só pode ser usado uma vez.</CardDescription>
         </CardHeader>
