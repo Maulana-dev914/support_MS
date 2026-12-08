@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Building2, FolderTree, Plus, Pencil, Trash2, Search, X, Save, Layers3 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { apiRequest } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,7 @@ const SECTOR_KEY = "support-ms-sectors";
 const slug = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
 export function InstitutionManagement({ initialTab = "faculties" }: { initialTab?: Tab }) {
-  const { users } = useAuth();
+  const { users, isApiMode } = useAuth();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [faculties, setFaculties] = useState<Faculty[]>(initialFaculties);
   const [departments, setDepartments] = useState<Department[]>(initialDepartments);
@@ -35,6 +36,16 @@ export function InstitutionManagement({ initialTab = "faculties" }: { initialTab
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    if (isApiMode) {
+      void apiRequest<Array<{ id: string; name: string; acronym: string; departments: Array<{ id: string; name: string; sectors: Array<{ id: string; name: string }> }> }>>("/api/v1/organization/structure")
+        .then((units) => {
+          setFaculties(units.map((unit) => ({ id: unit.id, name: unit.name, acronym: unit.acronym })));
+          setDepartments(units.flatMap((unit) => unit.departments.map((department) => ({ id: department.id, name: department.name, facultyId: unit.id }))));
+          setSectors(units.flatMap((unit) => unit.departments.flatMap((department) => department.sectors.map((sector) => ({ ...sector, departmentId: department.id })))));
+        })
+        .catch((cause) => setError(cause instanceof Error ? cause.message : "Não foi possível carregar a estrutura organizacional."));
+      return;
+    }
     try {
       const f = localStorage.getItem(FACULTY_KEY);
       const d = localStorage.getItem(DEPARTMENT_KEY);
@@ -45,7 +56,7 @@ export function InstitutionManagement({ initialTab = "faculties" }: { initialTab
     } catch {
       setNotice("Não foi possível ler todos os registos guardados. Foram carregados os dados iniciais.");
     }
-  }, []);
+  }, [isApiMode]);
 
   function persist(nextFaculties: Faculty[], nextDepartments: Department[], nextSectors: Sector[]) {
     try {
@@ -95,10 +106,32 @@ export function InstitutionManagement({ initialTab = "faculties" }: { initialTab
     setEditingId(item.id); setName(item.name); setDepartmentId(item.departmentId); setError(""); setShowForm(true);
   }
 
-  function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const clean = name.trim();
     if (!clean) { setError("Indique o nome do registo."); return; }
+    if (isApiMode) {
+      if (editingId) { setError("A edição de registos institucionais ainda não está disponível na API."); return; }
+      try {
+        if (tab === "faculties") {
+          if (!acronym.trim()) { setError("Indique a sigla da unidade orgânica."); return; }
+          await apiRequest("/api/v1/organization/units", { method: "POST", body: JSON.stringify({ name: clean, acronym: acronym.trim().toUpperCase() }) });
+        } else if (tab === "departments") {
+          if (!facultyId) { setError("Seleccione a unidade orgânica."); return; }
+          await apiRequest("/api/v1/organization/departments", { method: "POST", body: JSON.stringify({ name: clean, organizationalUnitId: facultyId }) });
+        } else {
+          if (!departmentId) { setError("Seleccione o departamento."); return; }
+          await apiRequest("/api/v1/organization/sectors", { method: "POST", body: JSON.stringify({ name: clean, departmentId }) });
+        }
+        const units = await apiRequest<Array<{ id: string; name: string; acronym: string; departments: Array<{ id: string; name: string; sectors: Array<{ id: string; name: string }> }> }>>("/api/v1/organization/structure");
+        setFaculties(units.map((unit) => ({ id: unit.id, name: unit.name, acronym: unit.acronym })));
+        setDepartments(units.flatMap((unit) => unit.departments.map((department) => ({ id: department.id, name: department.name, facultyId: unit.id }))));
+        setSectors(units.flatMap((unit) => unit.departments.flatMap((department) => department.sectors.map((sector) => ({ ...sector, departmentId: department.id })))));
+        setNotice("Estrutura institucional guardada no servidor.");
+        setShowForm(false); setError("");
+      } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível guardar o registo."); }
+      return;
+    }
     if (tab === "faculties") {
       if (!acronym.trim()) { setError("Indique a sigla da faculdade."); return; }
       if (faculties.some((f) => f.id !== editingId && (f.name.toLowerCase() === clean.toLowerCase() || f.acronym.toLowerCase() === acronym.trim().toLowerCase()))) { setError("Já existe uma faculdade com esse nome ou sigla."); return; }
@@ -122,18 +155,21 @@ export function InstitutionManagement({ initialTab = "faculties" }: { initialTab
   }
 
   function removeFaculty(item: Faculty) {
+    if (isApiMode) { setError("A desactivação de unidades orgânicas ainda não está disponível na API."); return; }
     const hasDepartments = departments.some((d) => d.facultyId === item.id);
     const hasUsers = users.some((u) => u.facultyId === item.id);
     if (hasDepartments || hasUsers) { setError("Não é possível eliminar: existem departamentos ou utilizadores associados. Transfira primeiro esses registos."); return; }
     if (window.confirm(`Eliminar a faculdade "${item.name}"?`)) persist(faculties.filter((f) => f.id !== item.id), departments, sectors);
   }
   function removeDepartment(item: Department) {
+    if (isApiMode) { setError("A desactivação de departamentos ainda não está disponível na API."); return; }
     const hasUsers = users.some((u) => u.departmentId === item.id);
     const hasSectors = sectors.some((s) => s.departmentId === item.id);
     if (hasUsers || hasSectors) { setError("Não é possível eliminar: existem utilizadores ou sectores associados."); return; }
     if (window.confirm(`Eliminar o departamento "${item.name}"?`)) persist(faculties, departments.filter((d) => d.id !== item.id), sectors);
   }
   function removeSector(item: Sector) {
+    if (isApiMode) { setError("A desactivação de sectores ainda não está disponível na API."); return; }
     if (window.confirm(`Eliminar o sector "${item.name}"?`)) persist(faculties, departments, sectors.filter((s) => s.id !== item.id));
   }
 
@@ -143,7 +179,7 @@ export function InstitutionManagement({ initialTab = "faculties" }: { initialTab
   return (
     <div className="w-full min-w-0 space-y-5 pb-8">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div><div className="flex items-center gap-2 text-sm text-muted-foreground"><Building2 className="size-4" /> Administração institucional</div><h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1><p className="mt-1 text-sm text-muted-foreground">Organize a estrutura institucional usada nos registos e chamados.</p></div>
+        <div><div className="flex items-center gap-2 text-sm text-muted-foreground"><Building2 className="size-4" /> Administração institucional</div><h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1><p className="mt-1 text-sm text-muted-foreground">{isApiMode ? "Estrutura institucional partilhada e gerida no servidor." : "Organize a estrutura institucional usada nos registos e chamados."}</p></div>
         <Button onClick={startCreate}><Plus className="mr-2 size-4" />Adicionar {tab === "faculties" ? "faculdade" : tab === "departments" ? "departamento" : "sector"}</Button>
       </div>
 
@@ -167,9 +203,9 @@ export function InstitutionManagement({ initialTab = "faculties" }: { initialTab
           {tab !== "faculties" && <select className="h-9 rounded-lg border border-input bg-background px-3 text-sm" value={facultyFilter} onChange={(e) => setFacultyFilter(e.target.value)}><option value="all">Todas as faculdades</option>{faculties.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>}</div>
         </CardHeader>
         <CardContent>
-          {tab === "faculties" && <div className="space-y-2">{filteredFaculties.map((f) => <div key={f.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div className="flex min-w-0 items-center gap-3"><div className="rounded-lg bg-primary/10 p-2 text-primary"><Building2 className="size-5" /></div><div><p className="font-medium">{f.name}</p><p className="text-xs text-muted-foreground">{f.acronym} · {departments.filter((d) => d.facultyId === f.id).length} departamento(s)</p></div></div><div className="flex gap-1"><Button size="icon-sm" variant="ghost" onClick={() => startEditFaculty(f)} aria-label="Editar"><Pencil className="size-4" /></Button><Button size="icon-sm" variant="ghost" onClick={() => removeFaculty(f)} aria-label="Eliminar"><Trash2 className="size-4" /></Button></div></div>)}{filteredFaculties.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma faculdade encontrada.</p>}</div>}
-          {tab === "departments" && <div className="space-y-2">{filteredDepartments.map((d) => <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><p className="font-medium">{d.name}</p><p className="text-xs text-muted-foreground">{faculties.find((f) => f.id === d.facultyId)?.name ?? "Unidade não encontrada"} · {sectors.filter((s) => s.departmentId === d.id).length} sector(es)</p></div><div className="flex gap-1"><Button size="icon-sm" variant="ghost" onClick={() => startEditDepartment(d)} aria-label="Editar"><Pencil className="size-4" /></Button><Button size="icon-sm" variant="ghost" onClick={() => removeDepartment(d)} aria-label="Eliminar"><Trash2 className="size-4" /></Button></div></div>)}{filteredDepartments.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhum departamento encontrado.</p>}</div>}
-          {tab === "sectors" && <div className="space-y-2">{filteredSectors.map((s) => <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{departments.find((d) => d.id === s.departmentId)?.name ?? "Departamento não encontrado"}</p></div><div className="flex gap-1"><Button size="icon-sm" variant="ghost" onClick={() => startEditSector(s)} aria-label="Editar"><Pencil className="size-4" /></Button><Button size="icon-sm" variant="ghost" onClick={() => removeSector(s)} aria-label="Eliminar"><Trash2 className="size-4" /></Button></div></div>)}{filteredSectors.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Ainda não existem sectores registados. Adicione o primeiro sector.</p>}</div>}
+          {tab === "faculties" && <div className="space-y-2">{filteredFaculties.map((f) => <div key={f.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div className="flex min-w-0 items-center gap-3"><div className="rounded-lg bg-primary/10 p-2 text-primary"><Building2 className="size-5" /></div><div><p className="font-medium">{f.name}</p><p className="text-xs text-muted-foreground">{f.acronym} · {departments.filter((d) => d.facultyId === f.id).length} departamento(s)</p></div></div><div className="flex gap-1">{!isApiMode&&<><Button size="icon-sm" variant="ghost" onClick={() => startEditFaculty(f)} aria-label="Editar"><Pencil className="size-4" /></Button><Button size="icon-sm" variant="ghost" onClick={() => removeFaculty(f)} aria-label="Eliminar"><Trash2 className="size-4" /></Button></>}</div></div>)}{filteredFaculties.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma faculdade encontrada.</p>}</div>}
+          {tab === "departments" && <div className="space-y-2">{filteredDepartments.map((d) => <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><p className="font-medium">{d.name}</p><p className="text-xs text-muted-foreground">{faculties.find((f) => f.id === d.facultyId)?.name ?? "Unidade não encontrada"} · {sectors.filter((s) => s.departmentId === d.id).length} sector(es)</p></div><div className="flex gap-1">{!isApiMode&&<><Button size="icon-sm" variant="ghost" onClick={() => startEditDepartment(d)} aria-label="Editar"><Pencil className="size-4" /></Button><Button size="icon-sm" variant="ghost" onClick={() => removeDepartment(d)} aria-label="Eliminar"><Trash2 className="size-4" /></Button></>}</div></div>)}{filteredDepartments.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhum departamento encontrado.</p>}</div>}
+          {tab === "sectors" && <div className="space-y-2">{filteredSectors.map((s) => <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{departments.find((d) => d.id === s.departmentId)?.name ?? "Departamento não encontrado"}</p></div><div className="flex gap-1">{!isApiMode&&<><Button size="icon-sm" variant="ghost" onClick={() => startEditSector(s)} aria-label="Editar"><Pencil className="size-4" /></Button><Button size="icon-sm" variant="ghost" onClick={() => removeSector(s)} aria-label="Eliminar"><Trash2 className="size-4" /></Button></>}</div></div>)}{filteredSectors.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Ainda não existem sectores registados. Adicione o primeiro sector.</p>}</div>}
         </CardContent>
       </Card>
 
@@ -179,7 +215,7 @@ export function InstitutionManagement({ initialTab = "faculties" }: { initialTab
       {showForm && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowForm(false); }}>
         <div role="dialog" aria-modal="true" className="my-6 w-full max-w-lg rounded-xl border bg-background shadow-xl">
           <div className="flex items-center justify-between border-b p-5"><div><h2 className="font-semibold">{editingId ? "Editar registo" : "Novo registo"}</h2><p className="text-sm text-muted-foreground">{tab === "faculties" ? "Dados da faculdade." : tab === "departments" ? "Associe o departamento a uma faculdade." : "Associe o sector a um departamento."}</p></div><Button variant="ghost" size="icon" onClick={() => setShowForm(false)} aria-label="Fechar"><X className="size-4" /></Button></div>
-          <form onSubmit={save} className="space-y-4 p-5">
+          <form onSubmit={(event) => void save(event)} className="space-y-4 p-5">
             <label className="block space-y-1 text-sm"><span className="font-medium">Nome *</span><Input autoFocus required value={name} onChange={(e) => setName(e.target.value)} placeholder={tab === "faculties" ? "Nome da faculdade" : tab === "departments" ? "Nome do departamento" : "Nome do sector"} /></label>
             {tab === "faculties" && <label className="block space-y-1 text-sm"><span className="font-medium">Sigla *</span><Input required value={acronym} onChange={(e) => setAcronym(e.target.value)} placeholder="Ex.: FC" /></label>}
             {tab === "departments" && <label className="block space-y-1 text-sm"><span className="font-medium">Faculdade *</span><select required className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm" value={facultyId} onChange={(e) => setFacultyId(e.target.value)}>{faculties.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>}
