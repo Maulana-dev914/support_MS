@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { apiLogin, apiLogout, isApiModeEnabled } from "@/lib/api/client";
+import { apiLogin, apiLogout, apiRequest, isApiModeEnabled, type ApiUser } from "@/lib/api/client";
 import type { User } from "@/lib/types";
 import {
   clearPasswordReset,
@@ -44,7 +44,7 @@ interface AuthContextValue {
     password: string;
     code: string;
   }) => { ok: boolean; error?: string };
-  updateProfile: (data: Partial<User>) => { ok: boolean; error?: string };
+  updateProfile: (data: Partial<User>) => Promise<{ ok: boolean; error?: string }>;
   adminSaveUser: (updated: User) => { ok: boolean; error?: string };
   managerSaveOperator: (updated: User) => { ok: boolean; error?: string };
   requestPasswordReset: (email: string) => { ok: boolean; error?: string; demoCode?: string };
@@ -224,21 +224,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateProfile = useCallback(
-    (data: Partial<User>) => {
-      if (isApiModeEnabled()) return { ok: false, error: "A edição de perfil será disponibilizada após a conclusão do módulo de perfil da API." };
+    async (data: Partial<User>) => {
       if (!user) return { ok: false, error: "Sessão expirada." };
-      if (!data.facultyId || !data.departmentId) {
-        return { ok: false, error: "Seleccione faculdade e departamento." };
+      if (isApiModeEnabled()) {
+        try {
+          const updated = await apiRequest<ApiUser>("/api/v1/users/me", {
+            method: "PATCH",
+            body: JSON.stringify({
+              name: data.name?.trim(), departmentId: data.departmentId || undefined,
+              phone: data.phone, jobTitle: data.jobTitle,
+            }),
+          });
+          const nextUser: User = { ...user, ...data, ...updated, profileComplete: Boolean(updated.departmentId) };
+          syncUser(nextUser);
+          if (!user.profileComplete && nextUser.profileComplete) router.push(getPostLoginPath(nextUser));
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "Não foi possível actualizar o perfil." };
+        }
       }
-      const updated: User = {
-        ...user,
-        ...data,
-        profileComplete: true,
-      };
+      if (!data.facultyId || !data.departmentId) return { ok: false, error: "Seleccione faculdade e departamento." };
+      const updated: User = { ...user, ...data, profileComplete: true };
       syncUser(updated);
-      if (!user.profileComplete) {
-        router.push(getPostLoginPath(updated));
-      }
+      if (!user.profileComplete) router.push(getPostLoginPath(updated));
       return { ok: true };
     },
     [user, syncUser, router]
