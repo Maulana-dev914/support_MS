@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Label } from "@/components/ui/label";
+import type { Department, Faculty } from "@/lib/types";
 import {
   Select,
   SelectContent,
@@ -20,6 +21,8 @@ interface FacultyDepartmentSelectProps {
   onFacultyChange: (id: string) => void;
   onDepartmentChange: (id: string) => void;
   disabled?: boolean;
+  facultyOptions?: Faculty[];
+  departmentOptions?: Department[];
 }
 
 export function FacultyDepartmentSelect({
@@ -28,14 +31,18 @@ export function FacultyDepartmentSelect({
   onFacultyChange,
   onDepartmentChange,
   disabled,
+  facultyOptions,
+  departmentOptions,
 }: FacultyDepartmentSelectProps) {
-  const [depts, setDepts] = useState(
-    facultyId ? getDepartmentsByFaculty(facultyId) : []
+  const availableFaculties = facultyOptions ?? faculties;
+  const availableDepartments = departmentOptions ?? [];
+  const [depts, setDepts] = useState<Department[]>(
+    facultyId ? (departmentOptions ? availableDepartments.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId)) : []
   );
 
   const facultyLabel = useMemo(
-    () => faculties.find((f) => f.id === facultyId)?.name,
-    [facultyId]
+    () => availableFaculties.find((f) => f.id === facultyId)?.name,
+    [facultyId, availableFaculties]
   );
 
   const departmentLabel = useMemo(
@@ -45,7 +52,7 @@ export function FacultyDepartmentSelect({
 
   useEffect(() => {
     if (facultyId) {
-      const list = getDepartmentsByFaculty(facultyId);
+      const list = departmentOptions ? availableDepartments.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId);
       setDepts(list);
       if (departmentId && !list.some((d) => d.id === departmentId)) {
         onDepartmentChange("");
@@ -53,7 +60,7 @@ export function FacultyDepartmentSelect({
     } else {
       setDepts([]);
     }
-  }, [facultyId, departmentId, onDepartmentChange]);
+  }, [facultyId, departmentId, onDepartmentChange, departmentOptions, availableDepartments]);
 
   return (
     <div className="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -75,7 +82,7 @@ export function FacultyDepartmentSelect({
             </SelectValue>
           </SelectTrigger>
           <SelectContent className="max-w-[min(100vw-2rem,24rem)]">
-            {faculties.map((f) => (
+            {availableFaculties.map((f) => (
               <SelectItem key={f.id} value={f.id}>
                 {f.name}
               </SelectItem>
