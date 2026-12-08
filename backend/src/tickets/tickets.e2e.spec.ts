@@ -96,9 +96,10 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
     const requesterSession = await login(requesterEmail);
     const operatorSession = await login(operatorEmail);
     const otherSession = await login(secondRequesterEmail);
-    expect(requesterSession.response.status).toBe(201);
-    expect(operatorSession.response.status).toBe(201);
-    expect(otherSession.response.status).toBe(201);
+    // Login is explicitly configured with HTTP 200; creation endpoints use 201.
+    expect(requesterSession.response.status).toBe(200);
+    expect(operatorSession.response.status).toBe(200);
+    expect(otherSession.response.status).toBe(200);
 
     const selfProfile = await request("/users/me", {
       method: "PATCH", headers: bearer(requesterSession.body.accessToken),
