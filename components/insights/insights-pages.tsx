@@ -67,7 +67,18 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
   },[ownTickets]);
   const filteredKnowledge = useMemo(() => articles.filter(a => (a.title+" "+a.category+" "+a.summary).toLowerCase().includes(query.toLowerCase())),[query]);
 
-  function exportReport() {\n    const rows = [["Código","Assunto","Categoria","Departamento","Estado","Prioridade","Criado em","Resolvido em"], ...filtered.map(t => [t.id,t.title,t.category ?? "",getDepartment(t.departmentId)?.name ?? "",statusLabels[t.status],priorityLabels[t.priority ?? "null"],t.createdAt,t.resolvedAt ?? ""])];\n    const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, """")}"`).join(";")).join("\\n");\n    const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });\n    const url = URL.createObjectURL(blob); const anchor = document.createElement("a");\n    anchor.href = url; anchor.download = `support-ms-relatorio-${new Date().toISOString().slice(0,10)}.csv`; anchor.click(); URL.revokeObjectURL(url);\n  }\n\n  function confirmResolution(ticket: Ticket) {
+  function exportReport() {
+    const rows = [["Código", "Assunto", "Categoria", "Departamento", "Estado", "Prioridade", "Criado em", "Resolvido em"], ...filtered.map(t => [t.id, t.title, t.category ?? "", getDepartment(t.departmentId)?.name ?? "", statusLabels[t.status], priorityLabels[t.priority ?? "null"], t.createdAt, t.resolvedAt ?? ""])];
+    const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(";")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `support-ms-relatorio-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+  function confirmResolution(ticket: Ticket) {
     const updated = updateTicket(ticket.id, { status: "fechado" as TicketStatus, resolutionConfirmedAt: new Date().toISOString() });
     setTickets(updated);
     setNotice(`A resolução de ${ticket.id} foi confirmada e a ocorrência foi encerrada.`);
