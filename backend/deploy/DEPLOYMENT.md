@@ -15,7 +15,8 @@ O frontend permanece estático no GitHub Pages. Este backend pode ser publicado 
 - `BOOTSTRAP_ADMIN_SECRET`: segredo aleatório de pelo menos 24 caracteres; remover depois de criar o primeiro administrador.
 - `CORS_ORIGINS`: origem exacta do frontend, por exemplo `https://maulana-dev914.github.io`.
 - `PORT`: a plataforma normalmente define esta variável; o backend usa 4000 como fallback.
-- `NODE_ENV=production`.\n- `RESEND_API_KEY`: chave privada do fornecedor Resend, guardada apenas como secret do alojamento.\n- `MAIL_FROM`: endereço remetente verificado no Resend.\n- `FRONTEND_URL`: URL pública completa do frontend, incluindo `/support_MS` no GitHub Pages; usada para construir links de recuperação.
+- `NODE_ENV=production`.
+- `RESEND_API_KEY`: chave privada do fornecedor Resend, guardada apenas como secret do alojamento.\n- `MAIL_FROM`: endereço remetente verificado no Resend.\n- `FRONTEND_URL`: URL pública completa do frontend, incluindo `/support_MS` no GitHub Pages; usada para construir links de recuperação.
 
 Gerar segredos com `openssl rand -base64 48`. Não reutilizar os exemplos nem guardar valores em ficheiros versionados.
 
