@@ -65,6 +65,7 @@ export interface Ticket {
   updatedAt?: string;
   firstResponseAt?: string;
   resolvedAt?: string;
+  resolutionConfirmedAt?: string;
 }
 
 export interface PendingRegistration {
