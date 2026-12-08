@@ -47,7 +47,7 @@ export function AppSidebar() {
         <Link href={nav[0]?.items[0]?.href ?? "/"} className="flex items-center gap-2">
           <div className="relative size-9 shrink-0">
             <Image
-              src="/tec-logo.png"
+              src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/tec-logo.png`}
               alt="Tec Service"
               fill
               className="object-contain"
