@@ -79,7 +79,7 @@ export class SlaService {
     return tx.ticketSla.upsert({
       where: { ticketId },
       create: { ticketId, policyId: policy.id, responseDueAt, resolutionDueAt },
-      update: { policyId: policy.id, responseDueAt, resolutionDueAt, responseMetAt: null, resolutionMetAt: null, pausedAt: null, accumulatedPauseMinutes: 0 },
+      update: { policyId: policy.id, responseDueAt, resolutionDueAt },
     });
   }
   async ticketStatus(user: AuthenticatedUser, id: string) {
