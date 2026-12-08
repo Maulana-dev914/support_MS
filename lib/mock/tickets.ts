@@ -13,6 +13,7 @@ export const defaultTickets: Ticket[] = [
     departmentId: "dep-departamento-de-infraestrutura-tecnologica-e-assistencia-tecnica",
     createdByUserId: "u-emp-1",
     createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    assignedToUserId: "u-op-1",
   },
   {
     id: "tk-002",
