@@ -122,4 +122,3 @@ export class UsersService {
     }, { isolationLevel: "Serializable" });
   }
 }
-}
