@@ -16,24 +16,37 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuth } from "@/components/providers/auth-provider";
+import { apiRequest } from "@/lib/api/client";
 import { INSTITUTIONAL_DOMAIN } from "@/lib/mock/data";
 
 type Step = "email" | "reset";
 
 export function ForgotPasswordScreen() {
   const router = useRouter();
-  const { requestPasswordReset, resetPassword, institutionalEmails } = useAuth();
+  const { requestPasswordReset, resetPassword, institutionalEmails, isApiMode } = useAuth();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
-  const [demoCode, setDemoCode] = useState<string | null>(null);
+  const [demoCode, setDemoCode] = useState<string | null>(null);\n  const [sent, setSent] = useState(false);
 
-  function handleRequest(e: React.FormEvent) {
+  async function handleRequest(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (isApiMode) {
+      try {
+        await apiRequest("/api/v1/auth/password-reset/request", {
+          method: "POST",
+          body: JSON.stringify({ email: email.trim().toLowerCase() }),
+        });
+        setSent(true);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Não foi possível processar o pedido.");
+      }
+      return;
+    }
     const result = requestPasswordReset(email);
     if (!result.ok) {
       setError(result.error ?? "Erro.");
@@ -70,7 +83,7 @@ export function ForgotPasswordScreen() {
             className="mx-auto mb-2 size-24 object-contain"
           />
           <CardTitle className="text-primary">
-            {step === "email" ? "Recuperar palavra-passe" : "Nova palavra-passe"}
+            {isApiMode || step === "email" ? "Recuperar palavra-passe" : "Nova palavra-passe"}
           </CardTitle>
           <CardDescription>
             {step === "email"
@@ -79,7 +92,23 @@ export function ForgotPasswordScreen() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {step === "email" ? (
+          {isApiMode ? (
+            sent ? (
+              <div className="space-y-4 text-center">
+                <p className="rounded-md border border-primary/20 bg-primary/10 p-4 text-sm">Se existir uma conta activa com este endereço e o envio de e-mail estiver configurado, receberá um link de recuperação válido por 30 minutos.</p>
+                <Button className="w-full" onClick={() => router.push("/login")}>Voltar ao login</Button>
+              </div>
+            ) : (
+              <form onSubmit={(event) => void handleRequest(event)} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="fp-email">E-mail da conta</Label>
+                  <InputWithIcon id="fp-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nome@instituicao.mz" autoComplete="email" icon={<User className="size-4 text-primary" />} required />
+                </div>
+                {error && <p className="text-destructive text-sm">{error}</p>}
+                <Button type="submit" className="w-full"><Mail className="mr-2 size-4" />Enviar link de recuperação</Button>
+              </form>
+            )
+          ) : step === "email" ? (
             <form onSubmit={handleRequest} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="fp-email">E-mail Tec Service</Label>
