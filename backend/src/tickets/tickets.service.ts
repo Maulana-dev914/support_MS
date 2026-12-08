@@ -228,7 +228,7 @@ export class TicketsService {
     return this.prisma.$transaction(async (tx) => {
       const ticket = await tx.ticket.findUnique({ where: { id } });
       if (!ticket) throw new NotFoundException("Ticket não encontrado.");
-      if ([TicketStatus.resolvido, TicketStatus.fechado].includes(ticket.status)) {
+      if (ticket.status === TicketStatus.resolvido || ticket.status === TicketStatus.fechado) {
         throw new BadRequestException("Não é possível alterar a atribuição de um ticket resolvido ou encerrado.");
       }
       if (!ticket.assignedOperatorId) return ticket;
