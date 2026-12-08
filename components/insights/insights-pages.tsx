@@ -55,7 +55,8 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
   const [articleTitle, setArticleTitle] = useState("");
   const [articleSummary, setArticleSummary] = useState("");
   const [articleCategory, setArticleCategory] = useState("Procedimentos");
-  const [articleBody, setArticleBody] = useState("");\n  const [editingArticleId, setEditingArticleId] = useState("");
+  const [articleBody, setArticleBody] = useState("");
+  const [editingArticleId, setEditingArticleId] = useState("");
   useEffect(() => {
     if (isApiMode && kind === "knowledge") setKnowledgeArticles([]);
     if (!isApiMode || kind !== "knowledge") return;
@@ -140,12 +141,8 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
       await apiRequest("/api/v1/knowledge", { method: "POST", body: JSON.stringify({
         title: articleTitle.trim(), summary: articleSummary.trim(), category: articleCategory.trim(), body: articleBody.trim(),
       }) });
-      const rows = await apiRequest<Array<{ id: string; title: string; summary: string; category: string; body: string; status: string }>>("/api/v1/knowledge");
-      setKnowledgeArticles(rows.map((row) => ({
-        id: row.id, title: row.title, summary: row.summary, category: row.category,
-        level: row.status === "published" ? "Publicado" : "Rascunho",
-        steps: row.body.split(/\r?\n+/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean),
-      })));
+      const rows = await apiRequest<KnowledgeApiArticle[]>("/api/v1/knowledge");
+      setKnowledgeArticles(mapKnowledgeRows(rows));
       setArticleTitle(""); setArticleSummary(""); setArticleBody("");
       setNotice("Artigo guardado como rascunho.");
     } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível criar o artigo."); }
