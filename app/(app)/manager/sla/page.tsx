@@ -1,5 +1,5 @@
-import { PageShell } from "@/components/layout/page-shell";
+import { SlaManagement } from "@/components/manager/sla-management";
 
 export default function Page() {
-  return <PageShell />;
+  return <SlaManagement />;
 }
