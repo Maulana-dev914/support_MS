@@ -34,6 +34,10 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
   const { user, isApiMode } = useAuth();
   const { tickets, refresh, confirmResolution: confirmResolutionApi } = useTickets();
   const [knowledgeArticles, setKnowledgeArticles] = useState(articles);
+  const [articleTitle, setArticleTitle] = useState("");
+  const [articleSummary, setArticleSummary] = useState("");
+  const [articleCategory, setArticleCategory] = useState("Procedimentos");
+  const [articleBody, setArticleBody] = useState("");
   useEffect(() => {
     if (!isApiMode || kind !== "knowledge") return;
     void apiRequest<Array<{ id: string; title: string; summary: string; category: string; body: string; status: string }>>("/api/v1/knowledge")
@@ -79,6 +83,36 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
   },[ownTickets]);
   const filteredKnowledge = useMemo(() => knowledgeArticles.filter(a => (a.title+" "+a.category+" "+a.summary).toLowerCase().includes(query.toLowerCase())),[query, knowledgeArticles]);
 
+  async function createKnowledgeArticle(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!isApiMode) { setNotice("A criação de artigos partilhados requer a API."); return; }
+    try {
+      await apiRequest("/api/v1/knowledge", { method: "POST", body: JSON.stringify({
+        title: articleTitle.trim(), summary: articleSummary.trim(), category: articleCategory.trim(), body: articleBody.trim(),
+      }) });
+      const rows = await apiRequest<Array<{ id: string; title: string; summary: string; category: string; body: string; status: string }>>("/api/v1/knowledge");
+      setKnowledgeArticles(rows.map((row) => ({
+        id: row.id, title: row.title, summary: row.summary, category: row.category,
+        level: row.status === "published" ? "Publicado" : "Rascunho",
+        steps: row.body.split(/\r?\n+/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean),
+      })));
+      setArticleTitle(""); setArticleSummary(""); setArticleBody("");
+      setNotice("Artigo guardado como rascunho.");
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível criar o artigo."); }
+  }
+  async function publishKnowledgeArticle(id: string) {
+    try {
+      await apiRequest("/api/v1/knowledge/" + id, { method: "PATCH", body: JSON.stringify({ status: "published" }) });
+      const rows = await apiRequest<Array<{ id: string; title: string; summary: string; category: string; body: string; status: string }>>("/api/v1/knowledge");
+      setKnowledgeArticles(rows.map((row) => ({
+        id: row.id, title: row.title, summary: row.summary, category: row.category,
+        level: row.status === "published" ? "Publicado" : "Rascunho",
+        steps: row.body.split(/\r?\n+/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean),
+      })));
+      setNotice("Artigo publicado na base de conhecimento.");
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível publicar o artigo."); }
+  }
+
   function exportReport() {
     const rows = [["Código", "Assunto", "Categoria", "Departamento", "Estado", "Prioridade", "Criado em", "Resolvido em"], ...filtered.map(t => [t.ticketNumber ?? t.id, t.title, t.category ?? "", t.departmentName ?? t.departmentName ?? getDepartment(t.departmentId)?.name ?? "", statusLabels[t.status], priorityLabels[t.priority ?? "null"], t.createdAt, t.resolvedAt ?? ""])];
     const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(";")).join("\n");
@@ -122,7 +156,26 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
       {(kind==="analytics"||kind==="reports"||kind==="priority") && <div className="grid gap-5 lg:grid-cols-2"><Section title="Distribuição por prioridade"><BarList entries={byPriority}/></Section><Section title="Estado das ocorrências"><BarList entries={Object.entries(statusLabels).map(([key,label])=>({label,value:filtered.filter(t=>t.status===key).length}))}/></Section></div>}
       <Section title="Registos incluídos" description="Lista dos tickets que alimentam os indicadores acima."><TicketTable tickets={filtered}/></Section>
     </>}
-    {kind==="knowledge" && <><div className="max-w-xl"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar artigos, categorias ou palavras-chave…" className="h-10 w-full rounded-lg border bg-background px-3 text-sm"/></div><div className="grid gap-3 md:grid-cols-2">{filteredKnowledge.map(a=><article key={a.id} className="rounded-xl border bg-card p-4"><div className="flex items-center justify-between gap-2"><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{a.category}</span><span className="text-xs text-muted-foreground">{a.level}</span></div><h2 className="mt-3 font-semibold">{a.title}</h2><p className="mt-2 text-sm text-muted-foreground">{a.summary}</p><ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">{a.steps.map(s=><li key={s}>{s}</li>)}</ol></article>)}</div><p className="text-xs text-muted-foreground">{isApiMode ? "Artigos carregados da base de conhecimento do Support_MS." : "Artigos iniciais demonstrativos. A publicação e edição por gestores será integrada numa fase posterior."}</p></>}
+    {kind==="knowledge" && <>
+      {isApiMode && (user?.role === "admin" || user?.role === "manager") && <form onSubmit={(event) => void createKnowledgeArticle(event)} className="space-y-3 rounded-xl border bg-card p-4">
+        <h2 className="font-semibold">Adicionar artigo à base de conhecimento</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input required minLength={4} maxLength={180} value={articleTitle} onChange={(e)=>setArticleTitle(e.target.value)} placeholder="Título do artigo" className="h-10 rounded-lg border bg-background px-3 text-sm"/>
+          <input required minLength={2} maxLength={80} value={articleCategory} onChange={(e)=>setArticleCategory(e.target.value)} placeholder="Categoria" className="h-10 rounded-lg border bg-background px-3 text-sm"/>
+        </div>
+        <input required minLength={10} maxLength={500} value={articleSummary} onChange={(e)=>setArticleSummary(e.target.value)} placeholder="Resumo do procedimento" className="h-10 w-full rounded-lg border bg-background px-3 text-sm"/>
+        <textarea required minLength={20} maxLength={30000} value={articleBody} onChange={(e)=>setArticleBody(e.target.value)} placeholder="Descreva o procedimento, um passo por linha…" rows={5} className="w-full rounded-lg border bg-background p-3 text-sm"/>
+        <Button type="submit">Guardar como rascunho</Button>
+      </form>}
+      <div className="max-w-xl"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar artigos, categorias ou palavras-chave…" className="h-10 w-full rounded-lg border bg-background px-3 text-sm"/></div>
+      <div className="grid gap-3 md:grid-cols-2">{filteredKnowledge.map(a=><article key={a.id} className="rounded-xl border bg-card p-4">
+        <div className="flex items-center justify-between gap-2"><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{a.category}</span><span className="text-xs text-muted-foreground">{a.level}</span></div>
+        <h2 className="mt-3 font-semibold">{a.title}</h2><p className="mt-2 text-sm text-muted-foreground">{a.summary}</p>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">{a.steps.map(s=><li key={s}>{s}</li>)}</ol>
+        {isApiMode && a.level === "Rascunho" && (user?.role === "admin" || user?.role === "manager") && <Button size="sm" className="mt-3" onClick={()=>void publishKnowledgeArticle(a.id)}>Publicar artigo</Button>}
+      </article>)}</div>
+      <p className="text-xs text-muted-foreground">{isApiMode ? "Artigos carregados da base de conhecimento do Support_MS. Gestores e administradores podem criar rascunhos e publicá-los." : "Artigos iniciais demonstrativos."}</p>
+    </>}
     {kind==="assets" && <><div className="grid gap-3 sm:grid-cols-3"><Metric label="Equipamentos declarados" value={equipment.filter(e=>e.label!=="Equipamento não identificado").length}/><Metric label="Ocorrências associadas" value={ownTickets.length}/><Metric label="Com identificação em falta" value={ownTickets.filter(t=>!t.equipmentType&&!t.equipmentIdentifier).length}/></div><Section title="Equipamentos identificados nos teus registos" description="Os equipamentos são agrupados a partir das informações que introduziste nos tickets.">{equipment.length?<div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[600px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-3">Equipamento declarado</th><th className="p-3">Ocorrências</th><th className="p-3">Departamento indicado</th><th className="p-3">Último registo</th></tr></thead><tbody>{equipment.map(e=><tr key={e.label} className="border-t"><td className="p-3 font-medium">{e.label}</td><td className="p-3">{e.count}</td><td className="p-3">{e.department}</td><td className="p-3">{dateLabel(e.last)}</td></tr>)}</tbody></table></div>:<p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Ainda não existem equipamentos declarados nos teus tickets.</p>}</Section><Link href="/requester/new-ticket" className="inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Registar ocorrência</Link></>}
     {kind==="history" && <><div className="flex flex-wrap items-center gap-3"><Metric label="Total registado" value={ownTickets.length}/><Metric label="Resolvidos" value={ownTickets.filter(t=>t.status==="resolvido"||t.status==="fechado").length}/><Metric label="Em acompanhamento" value={ownTickets.filter(t=>t.status!=="resolvido"&&t.status!=="fechado").length}/></div><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar por assunto, código ou categoria…" className="h-10 w-full max-w-xl rounded-lg border bg-background px-3 text-sm"/><TicketTable tickets={visibleOwn} onConfirm={confirmResolution}/><p className="text-xs text-muted-foreground">Ao confirmar uma ocorrência resolvida, esta passa ao estado Encerrado. Se a resolução não estiver correcta, contacte a equipa de TI antes de confirmar.</p></>}
     {kind==="help" && <div className="grid gap-3 md:grid-cols-2">{[{title:"Registar uma ocorrência",text:"Aceda a Nova ocorrência, escolha a categoria, indique o departamento, sector, localização e descreva o problema. Identifique o equipamento manualmente quando aplicável.",href:"/requester/new-ticket"},{title:"Acompanhar pedidos",text:"Consulte Meus chamados para ver o estado actual e o histórico para rever ocorrências anteriores.",href:"/requester/tickets"},{title:"Confirmar uma resolução",text:"Quando a equipa de TI marcar uma ocorrência como resolvida, abra o Histórico e confirme apenas se o problema estiver efectivamente resolvido.",href:"/requester/history"},{title:"Contactar o suporte",text:"Se precisar de esclarecimentos ou encontrar dificuldades na utilização, envie uma mensagem à equipa.",href:"/support"}].map(item=><Link key={item.title} href={item.href} className="rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40"><h2 className="font-semibold">{item.title}</h2><p className="mt-2 text-sm text-muted-foreground">{item.text}</p><span className="mt-3 inline-block text-sm font-medium text-primary">Abrir secção →</span></Link>)}</div>}
