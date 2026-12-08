@@ -202,6 +202,7 @@ model TicketActivity {
   createdAt DateTime           @default(now()) @map("created_at")
   ticket    Ticket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   author    User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  attachments Attachment[]
 
   @@index([ticketId, createdAt])
   @@map("ticket_activities")
