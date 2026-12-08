@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/auth-provider";
-import { loadTickets, updateTicket } from "@/lib/mock/tickets";
+import { addTicketActivity, loadTickets, updateTicket } from "@/lib/mock/tickets";
 import { getDepartment } from "@/lib/mock/data";
 import type { Ticket, TicketStatus } from "@/lib/types";
 
