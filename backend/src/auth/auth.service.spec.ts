@@ -35,4 +35,62 @@ describe("AuthService", () => {
     const service = new AuthService({} as never, { sendPasswordReset: jest.fn() } as never);
     expect(() => service.verifyAccessToken("not.a.valid-token")).toThrow();
   });
+
+  it("creates a hashed, one-time password reset token and sends a link without exposing the token", async () => {
+    const previousUrl = process.env.FRONTEND_URL;
+    process.env.FRONTEND_URL = "https://example.test/support_MS/";
+    const tokenCreate = jest.fn().mockResolvedValue({});
+    const tokenUpdateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ id: "user-uuid", email: "employee@example.com", accountStatus: "active" }) },
+      $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback({
+        passwordResetToken: { updateMany: tokenUpdateMany, create: tokenCreate },
+      })),
+    };
+    const mail = { sendPasswordReset: jest.fn().mockResolvedValue(true) };
+    const service = new AuthService(prisma as never, mail as never);
+    try {
+      const result = await service.requestPasswordReset("EMPLOYEE@example.com");
+      const saved = tokenCreate.mock.calls[0][0].data;
+      expect(result.message).toContain("Se a conta estiver activa");
+      expect(saved.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(result).not.toHaveProperty("token");
+      expect(mail.sendPasswordReset).toHaveBeenCalledWith("employee@example.com", expect.stringMatching(/^https:\/\/example\.test\/support_MS\/reset-password\?token=/));
+      expect(saved.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    } finally {
+      if (previousUrl === undefined) delete process.env.FRONTEND_URL;
+      else process.env.FRONTEND_URL = previousUrl;
+    }
+  });
+
+  it("consumes a reset token once, updates the password and revokes every active session", async () => {
+    const token = "a".repeat(43);
+    const now = new Date();
+    const reset = {
+      id: "reset-uuid", userId: "user-uuid", tokenHash: createHash("sha256").update(token).digest("hex"),
+      usedAt: null, expiresAt: new Date(now.getTime() + 60_000),
+      user: { id: "user-uuid", accountStatus: "active" },
+    };
+    const tokenUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const userUpdate = jest.fn().mockResolvedValue({});
+    const sessionUpdateMany = jest.fn().mockResolvedValue({ count: 2 });
+    const auditCreate = jest.fn().mockResolvedValue({});
+    const prisma = {
+      passwordResetToken: { findUnique: jest.fn().mockResolvedValue(reset) },
+      $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback({
+        passwordResetToken: { updateMany: tokenUpdateMany },
+        user: { update: userUpdate },
+        session: { updateMany: sessionUpdateMany },
+        auditLog: { create: auditCreate },
+      })),
+    };
+    const service = new AuthService(prisma as never, { sendPasswordReset: jest.fn() } as never);
+    const result = await service.resetPassword(token, "new-secure-password-2026");
+    expect(result.success).toBe(true);
+    expect(tokenUpdateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ usedAt: null }) }));
+    expect(userUpdate).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "user-uuid" }, data: { passwordHash: expect.any(String) } }));
+    expect(sessionUpdateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "user-uuid", revokedAt: null } }));
+    expect(auditCreate).toHaveBeenCalled();
+  });
+
 });
