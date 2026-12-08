@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, MessageSquare, RotateCcw, CheckCircle2, Clock3 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
-import { addTicketActivity, loadTicketActivities, loadTickets, updateTicket } from "@/lib/mock/tickets";
+import { useTickets } from "@/components/providers/ticket-provider";
 import type { Ticket, TicketActivity } from "@/lib/types";
 
 const statusLabels: Record<Ticket["status"], string> = {
@@ -12,21 +12,27 @@ const statusLabels: Record<Ticket["status"], string> = {
 };
 
 export function TicketDetailsPage() {
-  const { user } = useAuth();
+  const { user, isApiMode } = useAuth();
+  const { getTicketDetails, addActivity, confirmResolution: confirmResolutionApi, reopenTicket: reopenTicketApi } = useTickets();
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [activities, setActivities] = useState<TicketActivity[]>([]);
   const [comment, setComment] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const refresh = () => {
-    const id = new URLSearchParams(window.location.search).get("id");
-    const found = id ? loadTickets().find((item) => item.id === id) : undefined;
-    setTicket(found ?? null);
-    setActivities(found ? loadTicketActivities(found.id) : []);
-    setLoading(false);
+  const ticketId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null;
+  const refresh = async () => {
+    if (!ticketId) { setTicket(null); setActivities([]); setLoading(false); return; }
+    try {
+      const details = await getTicketDetails(ticketId);
+      setTicket(details?.ticket ?? null);
+      setActivities(details?.activities ?? []);
+    } catch (cause) {
+      setTicket(null); setActivities([]);
+      setNotice(cause instanceof Error ? cause.message : "Não foi possível carregar a ocorrência.");
+    } finally { setLoading(false); }
   };
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { void refresh(); }, [ticketId, getTicketDetails]);
 
   const canView = useMemo(() => {
     if (!user || !ticket) return false;
@@ -35,31 +41,37 @@ export function TicketDetailsPage() {
     return ticket.createdByUserId === user.id;
   }, [user, ticket]);
 
-  function addComment() {
+  async function addComment() {
     if (!user || !ticket || comment.trim().length < 2) {
       setNotice("Escreva uma mensagem com pelo menos 2 caracteres.");
       return;
     }
-    addTicketActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "comment", content: comment.trim() });
-    setComment("");
-    setNotice("Mensagem adicionada ao histórico desta demonstração.");
-    refresh();
+    try {
+      await addActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "comment", content: comment.trim() });
+      setComment("");
+      setNotice("Comentário registado com sucesso.");
+      await refresh();
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : "Não foi possível registar o comentário.");
+    }
   }
 
-  function confirmResolution() {
+  async function confirmResolution() {
     if (!user || user.role !== "requester" || !ticket || ticket.createdByUserId !== user.id || ticket.status !== "resolvido") return;
-    updateTicket(ticket.id, { status: "fechado", resolutionConfirmedAt: new Date().toISOString() });
-    addTicketActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "resolution_confirmed", content: "O solicitante confirmou a resolução e encerrou a ocorrência." });
-    setNotice("Resolução confirmada. A ocorrência foi encerrada.");
-    refresh();
+    try {
+      await confirmResolutionApi(ticket.id);
+      setNotice("Resolução confirmada. A ocorrência foi encerrada.");
+      await refresh();
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível confirmar a resolução."); }
   }
 
-  function reopenTicket() {
+  async function reopenTicket() {
     if (!user || user.role !== "requester" || !ticket || ticket.createdByUserId !== user.id || ticket.status !== "fechado") return;
-    updateTicket(ticket.id, { status: "aberto", resolvedAt: undefined, resolutionConfirmedAt: undefined, reopenedAt: new Date().toISOString() });
-    addTicketActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "reopened", content: "O solicitante reabriu a ocorrência porque o problema persiste ou voltou a ocorrer." });
-    setNotice("Ocorrência reaberta e devolvida à equipa de TI.");
-    refresh();
+    try {
+      await reopenTicketApi(ticket.id);
+      setNotice("Ocorrência reaberta e devolvida à equipa de TI.");
+      await refresh();
+    } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Não foi possível reabrir a ocorrência."); }
   }
 
   if (loading) return <p className="text-sm text-muted-foreground">A carregar ocorrência…</p>;
@@ -69,12 +81,12 @@ export function TicketDetailsPage() {
   return <div className="mx-auto w-full max-w-4xl space-y-5 pb-8">
     <Link href={user?.role === "requester" ? "/requester/tickets" : user?.role === "operator" ? "/operator/tickets" : "/manager/tickets"} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4"/> Voltar à lista</Link>
     <header className="rounded-xl border bg-card p-5">
-      <div className="flex flex-wrap items-center gap-2 text-xs"><span className="font-semibold text-primary">{ticket.id}</span><span className="rounded-full bg-muted px-2 py-1">{statusLabels[ticket.status]}</span><span className="rounded-full bg-muted px-2 py-1">Prioridade: {ticket.priority ?? "Por classificar"}</span></div>
+      <div className="flex flex-wrap items-center gap-2 text-xs"><span className="font-semibold text-primary">{ticket.ticketNumber??ticket.id}</span><span className="rounded-full bg-muted px-2 py-1">{statusLabels[ticket.status]}</span><span className="rounded-full bg-muted px-2 py-1">Prioridade: {ticket.priority ?? "Por classificar"}</span></div>
       <h1 className="mt-3 text-2xl font-semibold">{ticket.title}</h1>
       <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{ticket.description}</p>
       <div className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-2">
         <div><p className="text-xs text-muted-foreground">Categoria</p><p>{ticket.category ?? "Não indicada"}</p></div>
-        <div><p className="text-xs text-muted-foreground">Departamento / sector</p><p>{ticket.departmentId}{ticket.sectorName ? " · "+ticket.sectorName : ""}</p></div>
+        <div><p className="text-xs text-muted-foreground">Departamento / sector</p><p>{ticket.departmentName ?? ticket.departmentId}{ticket.sectorName ? " · "+ticket.sectorName : ""}</p></div>
         <div><p className="text-xs text-muted-foreground">Localização</p><p>{ticket.location ?? "Não indicada"}</p></div>
         <div><p className="text-xs text-muted-foreground">Equipamento declarado</p><p>{equipment || "Não indicado"}</p></div>
         <div><p className="text-xs text-muted-foreground">Criado em</p><p>{new Date(ticket.createdAt).toLocaleString("pt-PT")}</p></div>
@@ -82,8 +94,8 @@ export function TicketDetailsPage() {
       </div>
       {(ticket.diagnosis || ticket.intervention) && <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2"><div><h2 className="text-sm font-semibold">Diagnóstico técnico</h2><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{ticket.diagnosis || "Ainda não registado."}</p></div><div><h2 className="text-sm font-semibold">Intervenção / solução</h2><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{ticket.intervention || "Ainda não registada."}</p></div></div>}
       {user?.role === "requester" && ticket.createdByUserId === user.id && <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
-        {ticket.status === "resolvido" && <button onClick={confirmResolution} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"><CheckCircle2 className="size-4"/> Confirmar resolução</button>}
-        {ticket.status === "fechado" && <button onClick={reopenTicket} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"><RotateCcw className="size-4"/> Reabrir ocorrência</button>}
+        {ticket.status === "resolvido" && <button onClick={()=>void confirmResolution()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"><CheckCircle2 className="size-4"/> Confirmar resolução</button>}
+        {ticket.status === "fechado" && <button onClick={()=>void reopenTicket()} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"><RotateCcw className="size-4"/> Reabrir ocorrência</button>}
       </div>}
     </header>
     {notice && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{notice}</p>}
@@ -94,8 +106,8 @@ export function TicketDetailsPage() {
     <section className="space-y-3 rounded-xl border bg-card p-5">
       <div className="flex items-center gap-2"><MessageSquare className="size-5 text-primary"/><h2 className="font-semibold">Comentários e esclarecimentos</h2></div>
       <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={4} maxLength={2000} placeholder="Escreva uma mensagem relacionada com esta ocorrência…" className="w-full rounded-lg border bg-background p-3 text-sm"/>
-      <div className="flex justify-end"><button onClick={addComment} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Adicionar comentário</button></div>
-      <p className="text-xs text-muted-foreground">Demonstração local: comentários e histórico ficam neste navegador. No backend serão persistidos e sincronizados entre utilizadores autorizados.</p>
+      <div className="flex justify-end"><button onClick={()=>void addComment()} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Adicionar comentário</button></div>
+      {!isApiMode&&<p className="text-xs text-muted-foreground">Demonstração local: comentários e histórico ficam neste navegador.</p>}
     </section>
   </div>;
 }
