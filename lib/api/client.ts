@@ -4,6 +4,7 @@ export interface ApiUser {
   email: string;
   role: "requester" | "operator" | "manager" | "admin";
   departmentId?: string;
+  departmentName?: string;
   sectorId?: string;
   sectorName?: string;
   facultyId?: string;
