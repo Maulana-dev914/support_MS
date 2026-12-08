@@ -44,6 +44,7 @@ export class TicketsService {
       const eventLabel = {
         created: "Nova ocorrência registada",
         assigned: "Ocorrência atribuída",
+        status: "Estado da ocorrência actualizado",
         resolved: "Ocorrência marcada como resolvida",
         closed: "Ocorrência encerrada pelo solicitante",
         reopened: "Ocorrência reaberta",
