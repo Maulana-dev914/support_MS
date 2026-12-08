@@ -112,6 +112,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const syncUser = useCallback(
     (updated: User) => {
+      if (isApiModeEnabled()) {
+        setUser(updated);
+        return users;
+      }
       const nextUsers = upsertUser(users, updated);
       setUsers(nextUsers);
       persistSession(updated);
