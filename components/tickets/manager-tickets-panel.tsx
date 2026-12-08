@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ClipboardList, Search, Save, UserRound, Wrench } from "lucide-react";
 import { loadTickets, updateTicket } from "@/lib/mock/tickets";
-import { mockUsers, getDepartment } from "@/lib/mock/data";
+import { getDepartment } from "@/lib/mock/data";
+import { useAuth } from "@/components/providers/auth-provider";
 import type { Ticket, TicketPriority, TicketStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { DismissibleAlert } from "@/components/ui/dismissible-alert";
@@ -53,6 +54,7 @@ const textAreaClass =
   "min-h-20 w-full rounded-lg border border-slate-200 bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-slate-700";
 
 export function ManagerTicketsPanel() {
+  const { users } = useAuth();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [drafts, setDrafts] = useState<Record<string, TicketDraft>>({});
   const [search, setSearch] = useState("");
@@ -60,8 +62,8 @@ export function ManagerTicketsPanel() {
   const [msg, setMsg] = useState("");
 
   const technicians = useMemo(
-    () => mockUsers.filter((user) => user.role === "operator"),
-    [],
+    () => users.filter((user) => user.role === "operator" && (user.accountStatus ?? "active") === "active" && (user.availability ?? "available") !== "unavailable"),
+    [users],
   );
 
   useEffect(() => {
