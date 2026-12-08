@@ -1,35 +1,67 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertCircle, Info, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { FacultyDepartmentSelect } from "@/components/forms/faculty-department-select";
 import { DismissibleAlert } from "@/components/ui/dismissible-alert";
 import { useAuth } from "@/components/providers/auth-provider";
 import { addTicket } from "@/lib/mock/tickets";
+import { departments } from "@/lib/mock/data";
 import type { Ticket } from "@/lib/types";
+
+const categories = [
+  "Computadores e hardware",
+  "Redes e Internet",
+  "Software e aplicações",
+  "Impressoras e periféricos",
+  "Segurança informática",
+  "Servidores e sistemas",
+  "Contas e acessos",
+  "Outros problemas informáticos",
+];
+
+const equipmentTypes = [
+  "Computador de secretária",
+  "Computador portátil",
+  "Impressora",
+  "Router",
+  "Switch de rede",
+  "Servidor",
+  "Monitor",
+  "Outro",
+];
+
+const fieldClass =
+  "flex h-10 w-full rounded-md border border-sky-200 bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-sky-700";
 
 export function NewTicketForm() {
   const { user } = useAuth();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [facultyId, setFacultyId] = useState(user?.facultyId ?? "");
+  const [category, setCategory] = useState("");
   const [departmentId, setDepartmentId] = useState(user?.departmentId ?? "");
+  const [sectorName, setSectorName] = useState(user?.sectorName ?? "");
+  const [equipmentType, setEquipmentType] = useState("");
+  const [equipmentBrand, setEquipmentBrand] = useState("");
+  const [equipmentModel, setEquipmentModel] = useState("");
+  const [equipmentIdentifier, setEquipmentIdentifier] = useState("");
+  const [location, setLocation] = useState("");
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+
+  const selectedDepartment = useMemo(
+    () => departments.find((department) => department.id === departmentId),
+    [departmentId],
+  );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
-    if (!title.trim() || !description.trim()) {
-      setError("Preencha título e descrição do problema.");
-      return;
-    }
-    if (!facultyId || !departmentId) {
-      setError("Associe o chamado a uma faculdade e departamento.");
+    if (!title.trim() || !description.trim() || !category || !departmentId || !location.trim()) {
+      setError("Preencha o assunto, categoria, descrição, departamento e localização.");
       return;
     }
 
@@ -39,8 +71,15 @@ export function NewTicketForm() {
       description: description.trim(),
       status: "aberto",
       priority: null,
-      facultyId,
+      facultyId: selectedDepartment?.facultyId ?? user.facultyId ?? "fac-servicos-centrais",
       departmentId,
+      sectorName: sectorName.trim() || undefined,
+      category,
+      equipmentType: equipmentType || undefined,
+      equipmentBrand: equipmentBrand.trim() || undefined,
+      equipmentModel: equipmentModel.trim() || undefined,
+      equipmentIdentifier: equipmentIdentifier.trim() || undefined,
+      location: location.trim(),
       createdByUserId: user.id,
       createdAt: new Date().toISOString(),
     };
@@ -50,82 +89,111 @@ export function NewTicketForm() {
     setError("");
     setTitle("");
     setDescription("");
+    setCategory("");
+    setEquipmentType("");
+    setEquipmentBrand("");
+    setEquipmentModel("");
+    setEquipmentIdentifier("");
+    setLocation("");
   }
 
   if (success) {
     return (
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
-        <p className="font-semibold">Chamado registado com sucesso!</p>
+        <p className="font-semibold">Ocorrência registada com sucesso!</p>
         <p className="mt-1 text-sm opacity-90">
-          O Gestor do Sistema irá definir a prioridade. Acompanhe em Meus Chamados.
+          A equipa de TI irá analisar e atribuir a ocorrência. Poderá acompanhar o ticket em Meus Chamados.
         </p>
-        <Button
-          className="mt-4 border-sky-200"
-          variant="outline"
-          onClick={() => setSuccess(false)}
-        >
-          Registar outro chamado
+        <Button className="mt-4 border-sky-200" variant="outline" onClick={() => setSuccess(false)}>
+          Registar outra ocorrência
         </Button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="w-full min-w-0 max-w-full space-y-5">
+    <form onSubmit={handleSubmit} className="w-full min-w-0 max-w-full space-y-6">
       <div className="flex min-w-0 gap-2 rounded-xl border border-sky-200 bg-sky-50/80 p-3 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-100">
         <Info className="size-4 shrink-0 text-sky-600" />
         <p className="min-w-0 break-words">
-          A <strong>prioridade</strong> será definida pelo{" "}
-          <strong>Gestor do Sistema</strong> após análise do seu pedido.
+          Registe o problema com o máximo de detalhe possível. A equipa de TI irá validar a prioridade e atribuir um técnico.
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="ticket-title">Título do problema</Label>
-        <Input
-          id="ticket-title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Ex.: Impressora não funciona"
-          className="border-sky-200 dark:border-sky-700"
-          required
-        />
-      </div>
+      <section className="space-y-4">
+        <h3 className="text-base font-semibold">Informações da ocorrência</h3>
+        <div className="space-y-2">
+          <Label htmlFor="ticket-title">Assunto / título do problema *</Label>
+          <Input id="ticket-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Computador não liga" required />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="ticket-category">Categoria *</Label>
+            <select id="ticket-category" className={fieldClass} value={category} onChange={(e) => setCategory(e.target.value)} required>
+              <option value="">Seleccione a categoria</option>
+              {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="ticket-department">Departamento *</Label>
+            <select id="ticket-department" className={fieldClass} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required>
+              <option value="">Seleccione o departamento</option>
+              {departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="ticket-sector">Sector / secção</Label>
+            <Input id="ticket-sector" value={sectorName} onChange={(e) => setSectorName(e.target.value)} placeholder="Ex.: Secretaria, Contabilidade" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="ticket-location">Localização *</Label>
+            <Input id="ticket-location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Ex.: Bloco B, 1.º andar, sala 4" required />
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="ticket-desc">Descrição detalhada *</Label>
+          <Textarea id="ticket-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Explique o que aconteceu, quando começou e como afecta o seu trabalho…" rows={5} required />
+        </div>
+      </section>
 
-      <div className="space-y-2">
-        <Label htmlFor="ticket-desc">Descrição</Label>
-        <Textarea
-          id="ticket-desc"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Descreva o problema com o máximo de detalhe possível…"
-          rows={4}
-          className="border-sky-200 dark:border-sky-700"
-          required
-        />
-      </div>
+      <section className="space-y-4 rounded-xl border border-sky-200 bg-sky-50/40 p-4 dark:border-sky-800 dark:bg-sky-950/20">
+        <div className="flex items-center gap-2">
+          <AlertCircle className="size-4 text-sky-600" />
+          <h3 className="text-base font-semibold">Equipamento afectado (preenchimento manual)</h3>
+        </div>
+        <p className="text-sm text-muted-foreground">Se o problema estiver relacionado com um equipamento, informe os dados que conhecer. Não é necessário conhecer a marca, o modelo ou o número de inventário.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="equipment-type">Tipo de equipamento</Label>
+            <select id="equipment-type" className={fieldClass} value={equipmentType} onChange={(e) => setEquipmentType(e.target.value)}>
+              <option value="">Seleccione o tipo</option>
+              {equipmentTypes.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="equipment-brand">Marca</Label>
+            <Input id="equipment-brand" value={equipmentBrand} onChange={(e) => setEquipmentBrand(e.target.value)} placeholder="Ex.: HP, Dell, Lenovo" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="equipment-model">Modelo</Label>
+            <Input id="equipment-model" value={equipmentModel} onChange={(e) => setEquipmentModel(e.target.value)} placeholder="Modelo, se conhecido" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="equipment-id">Nome ou identificação do equipamento</Label>
+            <Input id="equipment-id" value={equipmentIdentifier} onChange={(e) => setEquipmentIdentifier(e.target.value)} placeholder="Etiqueta, nome do PC ou referência" />
+          </div>
+        </div>
+      </section>
 
-      <div className="min-w-0 overflow-hidden rounded-xl border border-sky-200 bg-sky-50/50 p-3 sm:p-4 dark:border-sky-800 dark:bg-sky-950/30">
-        <p className="mb-3 flex min-w-0 items-start gap-2 text-sm font-medium text-sky-800 dark:text-sky-200">
-          <AlertCircle className="size-4" />
-          Local do problema (faculdade e departamento)
-        </p>
-        <FacultyDepartmentSelect
-          facultyId={facultyId}
-          departmentId={departmentId}
-          onFacultyChange={setFacultyId}
-          onDepartmentChange={setDepartmentId}
-        />
-      </div>
-
-      {error && (
-        <DismissibleAlert message={error} onDismiss={() => setError("")} variant="error" />
-      )}
+      {error && <DismissibleAlert message={error} onDismiss={() => setError("")} variant="error" />}
 
       <Button type="submit" className="h-11 w-full gap-2 bg-sky-500 text-white hover:bg-sky-600 sm:w-auto">
         <Send className="size-4" />
-        Submeter chamado
+        Registar ocorrência
       </Button>
+      <p className="text-xs text-muted-foreground">* Campos obrigatórios. A prioridade será definida pela equipa de TI após a análise.</p>
     </form>
   );
 }
