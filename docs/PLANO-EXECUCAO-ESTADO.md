@@ -30,8 +30,8 @@
 | Base de conhecimento | Conteúdo inicial; gestão editorial pendente |
 | SLA | Regras indicativas locais; calendário real pendente |
 | Utilizadores e estrutura institucional | Gestão demonstrativa local |
-| Backend/API | Por implementar |
-| PostgreSQL e migrações | Por implementar |
+| Backend/API | Fundação NestJS criada; apenas health endpoints, sem autenticação ou módulos de negócio |
+| PostgreSQL e migrações | Schema Prisma criado e em validação; sem base ligada ou migrações aplicadas |
 | Autenticação e autorização server-side | Por implementar |
 | Notificações e e-mail | Por implementar |
 | Auditoria centralizada | Por implementar |
@@ -57,7 +57,7 @@
 ## Fase 2 — Backend independente
 
 - [ ] Confirmar fornecedor/URL de alojamento do backend.
-- [ ] Configurar PostgreSQL e gestão de segredos.
+- [x] Criar scaffold independente NestJS, health checks, CORS allowlist e Helmet.\n- [x] Definir primeiro schema Prisma para PostgreSQL (validação CI em curso).\n- [ ] Configurar PostgreSQL e gestão de segredos.
 - [ ] Criar projecto NestJS e pipeline CI próprio.
 - [ ] Criar schema Prisma e migrações.
 - [ ] Implementar autenticação Argon2id e sessões seguras.
