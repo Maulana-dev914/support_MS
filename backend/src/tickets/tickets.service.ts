@@ -6,11 +6,105 @@ import { randomBytes } from "node:crypto";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { PrismaService } from "../prisma/prisma.service";
 import { SlaService } from "../sla/sla.service";
+import { MailService } from "../mail/mail.service";
 import { AssignTicketDto, CreateActivityDto, CreateTicketDto, ListTicketsQueryDto, UpdateTicketStatusDto } from "./tickets.dto";
 
 @Injectable()
 export class TicketsService {
-  constructor(private readonly prisma: PrismaService, private readonly sla: SlaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly sla: SlaService, private readonly mail: MailService) {}
+
+  private async notifyTicket(ticketId: string, event: "created" | "assigned" | "status" | "resolved" | "closed" | "reopened", actorRole?: UserRole) {
+    try {
+      const ticket = await this.prisma.ticket.findUnique({
+        where: { id: ticketId },
+        include: {
+          requester: { select: { email: true, accountStatus: true } },
+          assignedOperator: { select: { email: true, accountStatus: true } },
+        },
+      });
+      if (!ticket) return;
+      const managers = event === "created" || event === "reopened"
+        ? await this.prisma.user.findMany({
+            where: { role: { in: [UserRole.manager, UserRole.admin] }, accountStatus: "active" },
+            select: { email: true },
+          })
+        : [];
+      const recipients = new Set<string>();
+      const add = (person?: { email: string; accountStatus: string } | null) => {
+        if (person?.email && person.accountStatus === "active") recipients.add(person.email);
+      };
+      if (event === "created") add(ticket.requester);
+      if (event === "assigned") { add(ticket.requester); add(ticket.assignedOperator); }
+      if (event === "status" || event === "resolved") add(ticket.requester);
+      if (event === "closed") add(ticket.assignedOperator);
+      if (event === "reopened") { add(ticket.requester); add(ticket.assignedOperator); }
+      managers.forEach((manager) => recipients.add(manager.email));
+      if (actorRole === UserRole.requester && event === "reopened") recipients.delete(ticket.requester.email);
+      if (!recipients.size) return;
+      const eventLabel = {
+        created: "Nova ocorrência registada",
+        assigned: "Ocorrência atribuída",
+        status: "Estado da ocorrência actualizado",
+        resolved: "Ocorrência marcada como resolvida",
+        closed: "Ocorrência encerrada pelo solicitante",
+        reopened: "Ocorrência reaberta",
+      }[event];
+      const subject = `Support_MS · ${ticket.ticketNumber} · ${eventLabel}`;
+      const body = [
+        "Foi registada uma actualização no Support_MS.",
+        `Ocorrência: ${ticket.ticketNumber}`,
+        `Assunto: ${ticket.title}`,
+        `Estado: ${ticket.status}`,
+        `Prioridade: ${ticket.priority}`,
+        "",
+        "Entre no Support_MS para consultar os detalhes.",
+      ].join("\n");
+      await Promise.all([...recipients].map((email) => this.mail.sendTicketNotification(email, subject, body)));
+    } catch {
+      // Notifications are best-effort and must never roll back a ticket operation.
+    }
+  }
+
+  private async notifyComment(ticketId: string, authorId: string, authorRole: UserRole, comment: string) {
+    try {
+      const ticket = await this.prisma.ticket.findUnique({
+        where: { id: ticketId },
+        include: {
+          requester: { select: { id: true, email: true, accountStatus: true } },
+          assignedOperator: { select: { id: true, email: true, accountStatus: true } },
+        },
+      });
+      if (!ticket) return;
+      const recipients = new Set<string>();
+      const add = (person?: { id: string; email: string; accountStatus: string } | null) => {
+        if (person?.id !== authorId && person?.email && person.accountStatus === "active") recipients.add(person.email);
+      };
+      if (authorRole === UserRole.requester) {
+        add(ticket.assignedOperator);
+        const managers = await this.prisma.user.findMany({
+          where: { role: { in: [UserRole.manager, UserRole.admin] }, accountStatus: "active" },
+          select: { id: true, email: true },
+        });
+        managers.forEach((manager) => { if (manager.id !== authorId) recipients.add(manager.email); });
+      } else {
+        add(ticket.requester);
+        if (authorRole === UserRole.manager || authorRole === UserRole.admin) add(ticket.assignedOperator);
+      }
+      const subject = `Support_MS · ${ticket.ticketNumber} · Novo comentário`;
+      const body = [
+        "Foi adicionado um comentário numa ocorrência do Support_MS.",
+        `Ocorrência: ${ticket.ticketNumber}`,
+        `Assunto: ${ticket.title}`,
+        "",
+        comment,
+        "",
+        "Entre no Support_MS para consultar o histórico completo.",
+      ].join("\n");
+      await Promise.all([...recipients].map((email) => this.mail.sendTicketNotification(email, subject, body)));
+    } catch {
+      // A falha de uma notificação não altera o comentário já registado.
+    }
+  }
 
   private async ensureAccess(user: AuthenticatedUser, ticketId: string) {
     const ticket = await this.prisma.ticket.findUnique({
@@ -36,7 +130,7 @@ export class TicketsService {
       if (!sector) throw new BadRequestException("O sector não pertence ao departamento seleccionado.");
     }
     const ticketNumber = "SUP-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + randomBytes(3).toString("hex").toUpperCase();
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       const ticket = await tx.ticket.create({
         data: {
           ticketNumber, title: dto.title.trim(), description: dto.description.trim(),
@@ -55,6 +149,8 @@ export class TicketsService {
       });
       return ticket;
     });
+    await this.notifyTicket(created.id, "created");
+    return created;
   }
 
   async list(user: AuthenticatedUser, query: ListTicketsQueryDto) {
@@ -84,13 +180,15 @@ export class TicketsService {
 
   async addActivity(user: AuthenticatedUser, id: string, dto: CreateActivityDto) {
     await this.ensureAccess(user, id);
-    return this.prisma.$transaction(async (tx) => {
-      const activity = await tx.ticketActivity.create({
+    const activity = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.ticketActivity.create({
         data: { ticketId: id, authorId: user.id, type: TicketActivityType.comment, content: dto.content.trim() },
       });
       await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.comment_added", entityType: "ticket", entityId: id } });
-      return activity;
+      return created;
     });
+    await this.notifyComment(id, user.id, user.role, dto.content.trim());
+    return activity;
   }
 
   async addDiagnosis(user: AuthenticatedUser, id: string, content: string) {
@@ -131,7 +229,7 @@ export class TicketsService {
     if (dto.status === TicketStatus.resolvido && !dto.intervention?.trim()) {
       throw new BadRequestException("Registe a intervenção antes de marcar como resolvido.");
     }
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const now = new Date();
       if (dto.intervention?.trim()) {
         await tx.ticketActivity.create({ data: { ticketId: id, authorId: user.id, type: TicketActivityType.intervention, content: dto.intervention.trim() } });
@@ -156,6 +254,8 @@ export class TicketsService {
       });
       return updated;
     });
+    if (dto.status === TicketStatus.resolvido) await this.notifyTicket(id, "resolved");
+    return updated;
   }
 
   async updatePriority(actor: AuthenticatedUser, id: string, priority: TicketPriority) {
@@ -179,7 +279,7 @@ export class TicketsService {
 
   async assign(actor: AuthenticatedUser, id: string, operatorId: string) {
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const updated = await this.prisma.$transaction(async (tx) => {
         const ticket = await tx.ticket.findUnique({ where: { id } });
         if (!ticket) throw new NotFoundException("Ticket não encontrado.");
         const nonAssignableStatuses: TicketStatus[] = [TicketStatus.resolvido, TicketStatus.fechado];
@@ -216,6 +316,8 @@ export class TicketsService {
         });
         return updated;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      await this.notifyTicket(id, "assigned");
+      return updated;
     } catch (error) {
       if (error && typeof error === "object" && "code" in error && error.code === "P2034") {
         throw new ConflictException("A atribuição foi alterada em simultâneo. Actualize a fila e tente novamente.");
@@ -248,7 +350,7 @@ export class TicketsService {
     const ticket = await this.ensureAccess(user, id);
     if (ticket.requesterId !== user.id) throw new ForbiddenException();
     if (ticket.status !== TicketStatus.resolvido) throw new BadRequestException("Só pode confirmar um ticket marcado como resolvido.");
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const changed = await tx.ticket.updateMany({ where: { id, requesterId: user.id, status: TicketStatus.resolvido }, data: { status: TicketStatus.fechado, closedAt: new Date() } });
       if (changed.count !== 1) throw new ConflictException("O ticket foi alterado em simultâneo. Actualize e tente novamente.");
       const updated = await tx.ticket.findUniqueOrThrow({ where: { id } });
@@ -256,13 +358,15 @@ export class TicketsService {
       await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.resolution_confirmed", entityType: "ticket", entityId: id } });
       return updated;
     });
+    await this.notifyTicket(id, "closed");
+    return updated;
   }
 
   async reopen(user: AuthenticatedUser, id: string) {
     const ticket = await this.ensureAccess(user, id);
     if (ticket.requesterId !== user.id) throw new ForbiddenException();
     if (ticket.status !== TicketStatus.fechado) throw new BadRequestException("Apenas tickets encerrados podem ser reabertos.");
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const changed = await tx.ticket.updateMany({ where: { id, requesterId: user.id, status: TicketStatus.fechado }, data: { status: TicketStatus.aberto, resolvedAt: null, closedAt: null, reopenedAt: new Date() } });
       if (changed.count !== 1) throw new ConflictException("O ticket foi alterado em simultâneo. Actualize e tente novamente.");
       const updated = await tx.ticket.findUniqueOrThrow({ where: { id } });
@@ -271,5 +375,7 @@ export class TicketsService {
       await tx.auditLog.create({ data: { actorId: user.id, action: "ticket.reopened", entityType: "ticket", entityId: id } });
       return updated;
     });
+    await this.notifyTicket(id, "reopened", user.role);
+    return updated;
   }
 }
