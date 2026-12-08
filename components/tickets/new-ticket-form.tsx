@@ -11,7 +11,6 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useTickets } from "@/components/providers/ticket-provider";
 import { apiRequest } from "@/lib/api/client";
 import { departments } from "@/lib/mock/data";
-import type { Ticket } from "@/lib/types";
 
 const categories = [
   "Computadores e hardware",
@@ -97,7 +96,7 @@ export function NewTicketForm() {
     try {
       await createTicket({
         title: title.trim(), description: description.trim(), category, departmentId,
-        sectorId, equipmentType: equipmentType || undefined,
+        sectorId, sectorName: sectorName.trim() || undefined, equipmentType: equipmentType || undefined,
         equipmentBrand: equipmentBrand.trim() || undefined,
         equipmentModel: equipmentModel.trim() || undefined,
         equipmentIdentifier: equipmentIdentifier.trim() || undefined,
@@ -207,9 +206,9 @@ export function NewTicketForm() {
 
       {error && <DismissibleAlert message={error} onDismiss={() => setError("")} variant="error" />}
 
-      <Button type="submit" className="h-11 w-full gap-2 bg-sky-500 text-white hover:bg-sky-600 sm:w-auto">
+      <Button type="submit" disabled={isSaving} className="h-11 w-full gap-2 bg-sky-500 text-white hover:bg-sky-600 sm:w-auto">
         <Send className="size-4" />
-        Registar ocorrência
+        {isSaving ? "A registar…" : "Registar ocorrência"}
       </Button>
       <p className="text-xs text-muted-foreground">* Campos obrigatórios. A prioridade será definida pela equipa de TI após a análise.</p>
     </form>
