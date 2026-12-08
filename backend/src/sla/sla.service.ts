@@ -73,7 +73,7 @@ export class SlaService {
   }
   async attachPolicy(tx: Prisma.TransactionClient, ticketId: string, priority: TicketPriority, createdAt: Date) {
     const policy = await tx.slaPolicy.findFirst({ where: { priority, active: true }, include: { businessCalendar: { include: { hours: true, holidays: true } } } });
-    if (!policy) return null;
+    if (!policy) { await tx.ticketSla.deleteMany({ where: { ticketId } }); return null; }
     const responseDueAt = await this.addWorkingMinutes(createdAt, policy.responseTargetMinutes, policy.businessCalendar);
     const resolutionDueAt = await this.addWorkingMinutes(createdAt, policy.resolutionTargetMinutes, policy.businessCalendar);
     return tx.ticketSla.upsert({
