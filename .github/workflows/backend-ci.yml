@@ -1,0 +1,38 @@
+name: Validate Support_MS API
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths: ["backend/**"]
+  push:
+    branches: ["main"]
+    paths: ["backend/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Validate Prisma schema
+        run: npx prisma validate
+        env:
+          DATABASE_URL: postgresql://support_ms:local-only@localhost:5432/support_ms?schema=public
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Type-check
+        run: npm run typecheck
+      - name: Build API
+        run: npm run build
