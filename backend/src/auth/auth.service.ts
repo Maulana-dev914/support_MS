@@ -44,7 +44,7 @@ export class AuthService {
     id: string; email: string; name: string; role: UserRole;
     departmentId?: string | null; sectorId?: string | null; phone?: string | null; jobTitle?: string | null;
     sector?: { name: string } | null;
-    department?: { organizationalUnit: { id: string; name: string; acronym: string } } | null;
+    department?: { name: string; organizationalUnit: { id: string; name: string; acronym: string } } | null;
   }) {
     const refreshToken = randomBytes(48).toString("base64url");
     const session = await this.prisma.session.create({
@@ -53,7 +53,7 @@ export class AuthService {
     return {
       user: {
         id: user.id, email: user.email, name: user.name, role: user.role,
-        departmentId: user.departmentId ?? "", sectorId: user.sectorId ?? "",
+        departmentId: user.departmentId ?? "", departmentName: user.department?.name ?? "", sectorId: user.sectorId ?? "",
         sectorName: user.sector?.name ?? "", phone: user.phone ?? "", jobTitle: user.jobTitle ?? "",
         facultyId: user.department?.organizationalUnit.id ?? "",
         facultyName: user.department?.organizationalUnit.name ?? "",
@@ -97,7 +97,7 @@ export class AuthService {
     return {
       user: {
         id: existing.user.id, email: existing.user.email, name: existing.user.name, role: existing.user.role,
-        departmentId: existing.user.departmentId ?? "", sectorId: existing.user.sectorId ?? "",
+        departmentId: existing.user.departmentId ?? "", departmentName: existing.user.department?.name ?? "", sectorId: existing.user.sectorId ?? "",
         sectorName: existing.user.sector?.name ?? "", phone: existing.user.phone ?? "", jobTitle: existing.user.jobTitle ?? "",
         facultyId: existing.user.department?.organizationalUnit.id ?? "",
         facultyName: existing.user.department?.organizationalUnit.name ?? "",
