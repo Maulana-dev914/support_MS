@@ -89,7 +89,10 @@ export class AuthService {
   }
   async bootstrapAdmin(dto: BootstrapAdminDto) {
     const configured = process.env.BOOTSTRAP_ADMIN_SECRET;
-    if (!configured || configured.length < 24 || dto.bootstrapSecret !== configured) {
+    const supplied = Buffer.from(dto.bootstrapSecret, "utf8");
+    const expected = Buffer.from(configured ?? "", "utf8");
+    if (!configured || configured.length < 24 || supplied.length !== expected.length ||
+        !timingSafeEqual(supplied, expected)) {
       throw new ForbiddenException("Provisionamento inicial não autorizado.");
     }
     const email = dto.email.trim().toLowerCase();
