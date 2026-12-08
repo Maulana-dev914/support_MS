@@ -52,7 +52,8 @@ describe("Support_MS API ticket lifecycle (PostgreSQL)", () => {
       method: "POST",
       body: JSON.stringify({ name: "CI Administrator", email: adminEmail, password, bootstrapSecret }),
     });
-    expect(bootstrap.response.status).toBe(201); // bootstrap.body is included in Jest diagnostics on failure
+    expect(bootstrap.response.status).toBe(201);
+    if (bootstrap.response.status !== 201) throw new Error("Bootstrap failed: " + JSON.stringify(bootstrap.body));
     const adminToken = bootstrap.body.accessToken as string;
     expect(adminToken).toBeTruthy();
 
