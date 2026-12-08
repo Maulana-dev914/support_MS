@@ -242,7 +242,7 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
         <div className="flex items-center justify-between gap-2"><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{a.category}</span><span className="text-xs text-muted-foreground">{a.level}</span></div>
         <h2 className="mt-3 font-semibold">{a.title}</h2><p className="mt-2 text-sm text-muted-foreground">{a.summary}</p>
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">{a.steps.map(s=><li key={s}>{s}</li>)}</ol>
-        {isApiMode && a.status === "draft" && a.authorId === user?.id && <Button size="sm" variant="outline" className="mt-3 mr-2" onClick={()=>startEditKnowledgeArticle(a)}>Editar rascunho</Button>}
+        {isApiMode && a.status !== "archived" && ((a.status === "draft" && a.authorId === user?.id) || user?.role === "admin" || user?.role === "manager") && <Button size="sm" variant="outline" className="mt-3 mr-2" onClick={()=>startEditKnowledgeArticle(a)}>Editar artigo</Button>}
         {isApiMode && a.status === "draft" && (user?.role === "admin" || user?.role === "manager") && <Button size="sm" className="mt-3 mr-2" onClick={()=>void publishKnowledgeArticle(a.id)}>Publicar artigo</Button>}
         {isApiMode && a.status === "published" && (user?.role === "admin" || user?.role === "manager") && <Button size="sm" variant="outline" className="mt-3" onClick={()=>void archiveKnowledgeArticle(a.id)}>Arquivar</Button>}
       </article>)}</div>
