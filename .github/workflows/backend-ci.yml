@@ -34,5 +34,7 @@ jobs:
         run: npx prisma generate
       - name: Type-check
         run: npm run typecheck
+      - name: Run unit tests
+        run: npm test
       - name: Build API
         run: npm run build
