@@ -4,15 +4,24 @@ import { Clock, CheckCircle2, Ticket, Timer, Building2 } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { StatsCards } from "@/components/dashboard/stats-cards";
 import { useAuth } from "@/components/providers/auth-provider";
+import { useTickets } from "@/components/providers/ticket-provider";
 import { getDepartment, getFaculty } from "@/lib/mock/data";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function RequesterDashboard() {
   const { user } = useAuth();
+  const { tickets } = useTickets();
   if (!user) return null;
 
-  const dept = getDepartment(user.departmentId);
-  const fac = getFaculty(user.facultyId);
+  const mine = tickets.filter((ticket) => ticket.createdByUserId === user.id);
+  const openCount = mine.filter((ticket) => ticket.status === "aberto" || ticket.status === "pendente").length;
+  const inProgressCount = mine.filter((ticket) => ticket.status === "em_progresso").length;
+  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  const resolvedMonth = mine.filter((ticket) => ticket.resolvedAt && new Date(ticket.resolvedAt) >= monthStart).length;
+  const responseTimes = mine.filter((ticket) => ticket.firstResponseAt).map((ticket) => (new Date(ticket.firstResponseAt!).getTime() - new Date(ticket.createdAt).getTime()) / 3600000).filter((hours) => hours >= 0);
+  const averageResponse = responseTimes.length ? (responseTimes.reduce((sum, hours) => sum + hours, 0) / responseTimes.length).toFixed(1) + "h" : "—";
+  const dept = user.departmentName ? { name: user.departmentName } : getDepartment(user.departmentId);
+  const fac = user.facultyName ? { name: user.facultyName, acronym: user.facultyAcronym } : getFaculty(user.facultyId);
 
   return (
     <PageShell>
@@ -20,26 +29,26 @@ export function RequesterDashboard() {
         stats={[
           {
             label: "Chamados abertos",
-            value: 2,
+            value: openCount,
             hint: "Aguardam resposta",
             icon: Ticket,
             tone: "blue",
           },
           {
             label: "Em progresso",
-            value: 1,
+            value: inProgressCount,
             icon: Clock,
             tone: "amber",
           },
           {
             label: "Resolvidos (mês)",
-            value: 8,
+            value: resolvedMonth,
             icon: CheckCircle2,
             tone: "emerald",
           },
           {
             label: "Tempo médio",
-            value: "4h",
+            value: averageResponse,
             hint: "Últimos 30 dias",
             icon: Timer,
             tone: "violet",
@@ -56,12 +65,12 @@ export function RequesterDashboard() {
         <CardContent className="space-y-2 text-sm">
           <p>
             <span className="text-muted-foreground">Departamento: </span>
-            <span className="text-foreground font-medium">{dept?.name}</span>
+            <span className="text-foreground font-medium">{dept?.name ?? "Não associado"}</span>
           </p>
           <p>
             <span className="text-muted-foreground">Faculdade: </span>
             <span className="text-foreground font-medium">
-              {fac?.name} ({fac?.acronym})
+              {fac?.name ?? "Não associada"} {fac?.acronym ? "("+fac.acronym+")" : ""}
             </span>
           </p>
         </CardContent>
