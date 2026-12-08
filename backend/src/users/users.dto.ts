@@ -22,5 +22,5 @@ export class UpdateUserDto {
 export class UpdateOperatorProfileDto {
   @IsOptional() @IsEnum(OperatorAvailability) availability?: OperatorAvailability;
   @IsOptional() @IsInt() @Min(1) @Max(100) maxActiveTickets?: number;
-  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) specialties?: string[];
+  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) @IsString({ each: true }) @MaxLength(80, { each: true }) specialties?: string[];
 }
