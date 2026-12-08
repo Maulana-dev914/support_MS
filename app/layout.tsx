@@ -9,14 +9,14 @@ export const metadata: Metadata = {
   title: "Tec Service — Gestão de Suporte",
   description:
     "Plataforma centralizada para gestão de suporte técnico — Tec Service",
-  manifest: "/manifest.json",
+  manifest: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/manifest.json`,
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
     title: "Tec Service",
   },
   icons: {
-    icon: [{ url: "/tec-icon-192.png", sizes: "192x192", type: "image/png" }],
+    icon: [{ url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/tec-icon-192.png`, sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/tec-icon-192.png", sizes: "192x192", type: "image/png" }],
   },
 };
