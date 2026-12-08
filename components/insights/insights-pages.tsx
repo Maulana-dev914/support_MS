@@ -69,7 +69,25 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
   const [category, setCategory] = useState("all");
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
+  const [apiSummary, setApiSummary] = useState<ApiReportSummary | null>(null);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const reportPage = ["analytics", "reports", "department", "priority"].includes(kind);
+    if (!isApiMode || !reportPage) {
+      setApiSummary(null);
+      return;
+    }
+    let active = true;
+    const params = new URLSearchParams();
+    if (period !== "all") params.set("from", new Date(Date.now() - Number(period) * 86400000).toISOString());
+    if (category !== "all") params.set("category", category);
+    const queryString = params.toString();
+    setApiSummary(null);
+    void apiRequest<ApiReportSummary>("/api/v1/reports/summary" + (queryString ? "?" + queryString : ""))
+      .then((summary) => { if (active) setApiSummary(summary); })
+      .catch((cause) => { if (active) setNotice(cause instanceof Error ? cause.message : "Não foi possível carregar os relatórios do servidor."); });
+    return () => { active = false; };
+  }, [isApiMode, kind, period, category]);
   const ownTickets = useMemo(() => tickets.filter(t => t.createdByUserId === user?.id), [tickets, user?.id]);
   const since = period === "30" ? Date.now() - 30 * 86400000 : period === "90" ? Date.now() - 90 * 86400000 : 0;
   const filtered = useMemo(() => tickets.filter(t => new Date(t.createdAt).getTime() >= since && (category === "all" || t.category === category)), [tickets, since, category]);
@@ -91,7 +109,7 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
   }, [filtered, reportUsesApi, apiSummary]);
   const byStatus = useMemo(() => reportUsesApi
     ? (apiSummary?.byStatus ?? []).map((item) => ({ label: statusLabels[item.status], value: item.count }))
-    : byStatus,
+    : Object.entries(statusLabels).map(([key,label])=>({label,value:filtered.filter(t=>t.status===key).length})),
   [filtered, reportUsesApi, apiSummary]);
   const avgResolution = useMemo(() => {
     const done = filtered.filter(t => t.resolvedAt);
@@ -203,7 +221,7 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
     {notice && <div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{notice}</div>}
     {(kind==="analytics"||kind==="reports"||kind==="department"||kind==="priority") && <>
       <div className="flex flex-wrap items-center gap-2"><label className="text-sm text-muted-foreground" htmlFor="report-period">Período</label><select id="report-period" value={period} onChange={e=>setPeriod(e.target.value)} className="h-9 rounded-lg border bg-background px-3 text-sm"><option value="all">Todo o período</option><option value="90">Últimos 90 dias</option><option value="30">Últimos 30 dias</option></select><label className="ml-2 text-sm text-muted-foreground" htmlFor="report-category">Categoria</label><select id="report-category" value={category} onChange={e=>setCategory(e.target.value)} className="h-9 rounded-lg border bg-background px-3 text-sm"><option value="all">Todas</option>{[...new Set([...(tickets.map(t=>t.category).filter(Boolean) as string[]), ...(apiSummary?.byCategory.map(item=>item.category) ?? [])])].map(c=><option key={c}>{c}</option>)}</select>{!isApiMode&&<span className="text-xs text-muted-foreground">Demonstração: dados locais do navegador.</span>}<button onClick={exportReport} className="ml-auto h-9 rounded-lg border px-3 text-sm font-medium hover:bg-muted">Exportar CSV</button></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Ocorrências no período" value={reportUsesApi ? (apiSummary?.totals.total ?? "…") : filtered.length}/><Metric label="Não resolvidos" value={reportUsesApi ? (apiSummary?.totals.open ?? "…") : filtered.filter(t=>t.status==="aberto"||t.status==="pendente"||t.status==="em_progresso").length}/><Metric label="Em resolução" value={reportUsesApi ? (apiSummary?.byStatus.find(item=>item.status==="em_progresso")?.count ?? (apiSummary ? 0 : "…")) : filtered.filter(t=>t.status==="em_progresso").length}/><Metric label="SLA em risco" value={reportUsesApi ? (apiSummary?.totals.slaAtRisk ?? "…") : "—"}/><Metric label="Tempo médio até resolução" value={avgResolution==="—"?"—":avgResolution+" h"} hint={isApiMode ? "Estimativa dos tickets carregados nesta lista." : "Calculado apenas para tickets com data de resolução."}/></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><Metric label="Ocorrências no período" value={reportUsesApi ? (apiSummary?.totals.total ?? "…") : filtered.length}/><Metric label="Não resolvidos" value={reportUsesApi ? (apiSummary?.totals.open ?? "…") : filtered.filter(t=>t.status==="aberto"||t.status==="pendente"||t.status==="em_progresso").length}/><Metric label="Em resolução" value={reportUsesApi ? (apiSummary?.byStatus.find(item=>item.status==="em_progresso")?.count ?? (apiSummary ? 0 : "…")) : filtered.filter(t=>t.status==="em_progresso").length}/><Metric label="SLA em risco" value={reportUsesApi ? (apiSummary?.totals.slaAtRisk ?? "…") : "—"}/><Metric label="Tempo médio até resolução" value={avgResolution==="—"?"—":avgResolution+" h"} hint={isApiMode ? "Estimativa dos tickets carregados nesta lista." : "Calculado apenas para tickets com data de resolução."}/></div>
       {(kind==="analytics"||kind==="reports"||kind==="department") && <div className="grid gap-5 lg:grid-cols-2"><Section title="Ocorrências por departamento"><BarList entries={byDepartment}/></Section><Section title="Ocorrências por categoria"><BarList entries={byCategory}/></Section></div>}
       {(kind==="analytics"||kind==="reports"||kind==="priority") && <div className="grid gap-5 lg:grid-cols-2"><Section title="Distribuição por prioridade"><BarList entries={byPriority}/></Section><Section title="Estado das ocorrências"><BarList entries={Object.entries(statusLabels).map(([key,label])=>({label,value:filtered.filter(t=>t.status===key).length}))}/></Section></div>}
       <Section title="Registos incluídos" description={isApiMode ? "Os indicadores agregados são calculados no servidor; esta lista apresenta até 100 registos recentes." : "Lista dos tickets que alimentam os indicadores acima."}><TicketTable tickets={filtered}/></Section>
