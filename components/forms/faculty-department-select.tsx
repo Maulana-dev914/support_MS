@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Label } from "@/components/ui/label";
+import { apiRequest, isApiModeEnabled } from "@/lib/api/client";
 import type { Department, Faculty } from "@/lib/types";
 import {
   Select,
@@ -34,11 +35,29 @@ export function FacultyDepartmentSelect({
   facultyOptions,
   departmentOptions,
 }: FacultyDepartmentSelectProps) {
-  const availableFaculties = facultyOptions ?? faculties;
+  const [apiFaculties, setApiFaculties] = useState<Faculty[]>([]);
+  const [apiDepartments, setApiDepartments] = useState<Department[]>([]);
+  const [apiStructureLoaded, setApiStructureLoaded] = useState(false);
+  const availableFaculties = facultyOptions ?? (isApiModeEnabled() ? apiFaculties : faculties);
+  const availableDepartments = departmentOptions ?? (isApiModeEnabled() ? apiDepartments : undefined);
 
   const [depts, setDepts] = useState<Department[]>(
-    facultyId ? (departmentOptions ? departmentOptions.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId)) : []
+    facultyId ? (availableDepartments ? availableDepartments.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId)) : []
   );
+
+  useEffect(() => {
+    if (!isApiModeEnabled() || facultyOptions || departmentOptions) return;
+    let active = true;
+    void apiRequest<Array<{ id: string; name: string; acronym: string; departments: Array<{ id: string; name: string }> }>>("/api/v1/organization/structure")
+      .then((units) => {
+        if (!active) return;
+        setApiFaculties(units.map((unit) => ({ id: unit.id, name: unit.name, acronym: unit.acronym })));
+        setApiDepartments(units.flatMap((unit) => unit.departments.map((department) => ({ id: department.id, name: department.name, facultyId: unit.id }))));
+        setApiStructureLoaded(true);
+      })
+      .catch(() => { if (active) setApiStructureLoaded(true); });
+    return () => { active = false; };
+  }, [facultyOptions, departmentOptions]);
 
   const facultyLabel = useMemo(
     () => availableFaculties.find((f) => f.id === facultyId)?.name,
@@ -52,15 +71,15 @@ export function FacultyDepartmentSelect({
 
   useEffect(() => {
     if (facultyId) {
-      const list = departmentOptions ? departmentOptions.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId);
+      const list = availableDepartments ? availableDepartments.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId);
       setDepts(list);
-      if (departmentId && !list.some((d) => d.id === departmentId)) {
+      if (departmentId && list.length > 0 && !list.some((d) => d.id === departmentId)) {
         onDepartmentChange("");
       }
     } else {
       setDepts([]);
     }
-  }, [facultyId, departmentId, onDepartmentChange, departmentOptions]);
+  }, [facultyId, departmentId, onDepartmentChange, availableDepartments, apiStructureLoaded]);
 
   return (
     <div className="grid min-w-0 gap-4 sm:grid-cols-2">
