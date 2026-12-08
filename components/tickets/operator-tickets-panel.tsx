@@ -1,7 +1,8 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
-import { loadTickets, updateTicket } from "@/lib/mock/tickets";
+import { addTicketActivity, loadTickets, updateTicket } from "@/lib/mock/tickets";
 import { getDepartment } from "@/lib/mock/data";
 import type { Ticket, TicketStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export function OperatorTicketsPanel({view="assigned"}:{view?:View}) {
    return <article key={t.id} className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
     <div className="flex flex-wrap gap-2 text-xs"><b className="text-sky-700">{t.id}</b><span className="rounded-full bg-muted px-2 py-1">{labels[t.status]}</span><span className="rounded-full bg-amber-100 px-2 py-1 text-amber-900">Prioridade: {t.priority??"Por definir"}</span></div>
     <div><h3 className="font-semibold">{t.title}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{t.description}</p><p className="mt-2 text-xs text-muted-foreground">{t.category??"Sem categoria"} · {dep?.name??"Departamento não identificado"}{t.sectorName?" · "+t.sectorName:""}{t.location?" · "+t.location:""}</p>{(t.equipmentType||t.equipmentIdentifier)&&<p className="mt-1 text-xs text-muted-foreground">Equipamento: {[t.equipmentType,t.equipmentBrand,t.equipmentModel,t.equipmentIdentifier].filter(Boolean).join(" · ")}</p>}</div>
-    {view==="history"?<div className="grid gap-3 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-2"><div><b>Diagnóstico</b><p className="mt-1 whitespace-pre-wrap text-muted-foreground">{t.diagnosis||"Não registado."}</p></div><div><b>Intervenção</b><p className="mt-1 whitespace-pre-wrap text-muted-foreground">{t.intervention||"Não registada."}</p></div></div>:<>
+    <Link href={`/tickets/details?id=${encodeURIComponent(t.id)}`} className="inline-flex text-sm font-medium text-primary hover:underline">Abrir detalhes, comentários e histórico →</Link>\n    {view==="history"?<div className="grid gap-3 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-2"><div><b>Diagnóstico</b><p className="mt-1 whitespace-pre-wrap text-muted-foreground">{t.diagnosis||"Não registado."}</p></div><div><b>Intervenção</b><p className="mt-1 whitespace-pre-wrap text-muted-foreground">{t.intervention||"Não registada."}</p></div></div>:<>
      <label className="block space-y-1 text-sm"><span className="font-medium">Estado</span><select className={input} value={d.status} onChange={e=>change(t,{status:e.target.value as TicketStatus})}>{statuses.map(s=><option key={s} value={s}>{labels[s]}</option>)}</select></label>
      <div className="grid gap-3 md:grid-cols-2"><label className="space-y-1 text-sm"><span className="font-medium">Diagnóstico técnico</span><textarea className={area} rows={3} value={d.diagnosis} onChange={e=>change(t,{diagnosis:e.target.value})} placeholder="Causa identificada e testes efectuados…"/></label><label className="space-y-1 text-sm"><span className="font-medium">Intervenção / solução</span><textarea className={area} rows={3} value={d.intervention} onChange={e=>change(t,{intervention:e.target.value})} placeholder="Acções realizadas e resultado…"/></label></div>
      <div className="flex justify-end border-t pt-3"><Button onClick={()=>save(t)} className="sm:w-auto">Guardar actualização</Button></div>
