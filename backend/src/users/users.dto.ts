@@ -24,3 +24,11 @@ export class UpdateOperatorProfileDto {
   @IsOptional() @IsInt() @Min(1) @Max(100) maxActiveTickets?: number;
   @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) @IsString({ each: true }) @MaxLength(80, { each: true }) specialties?: string[];
 }
+
+export class UpdateSelfProfileDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(120) name?: string;
+  @IsOptional() @IsUUID() departmentId?: string;
+  @IsOptional() @IsUUID() sectorId?: string;
+  @IsOptional() @IsString() @MaxLength(40) phone?: string;
+  @IsOptional() @IsString() @MaxLength(100) jobTitle?: string;
+}
