@@ -63,6 +63,8 @@ export interface Ticket {
   diagnosis?: string;
   intervention?: string;
   updatedAt?: string;
+  firstResponseAt?: string;
+  resolvedAt?: string;
 }
 
 export interface PendingRegistration {
