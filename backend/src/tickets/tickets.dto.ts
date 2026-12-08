@@ -12,7 +12,7 @@ export class CreateTicketDto {
   @IsOptional() @IsString() @MaxLength(160) equipmentIdentifier?: string;
   @IsOptional() @IsString() @MaxLength(240) location?: string;
 }
-export class CreateActivityDto {
+export class CreateDiagnosisDto {\n  @IsString() @MinLength(1) @MaxLength(5000) content!: string;\n}\nexport class CreateActivityDto {
   @IsString() @MinLength(1) @MaxLength(5000) content!: string;
 }
 export class UpdateTicketStatusDto {
