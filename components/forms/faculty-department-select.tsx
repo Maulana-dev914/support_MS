@@ -52,7 +52,7 @@ export function FacultyDepartmentSelect({
 
   useEffect(() => {
     if (facultyId) {
-      const list = departmentOptions ? availableDepartments.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId);
+      const list = departmentOptions ? departmentOptions.filter((item) => item.facultyId === facultyId) : getDepartmentsByFaculty(facultyId);
       setDepts(list);
       if (departmentId && !list.some((d) => d.id === departmentId)) {
         onDepartmentChange("");
