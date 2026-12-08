@@ -30,10 +30,10 @@ export function CompleteProfileScreen() {
 
   if (!user) return null;
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const result = updateProfile({
+    const result = await updateProfile({
       name: name.trim(),
       phone: phone.trim(),
       jobTitle: jobTitle.trim(),
