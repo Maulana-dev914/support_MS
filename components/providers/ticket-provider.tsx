@@ -93,6 +93,7 @@ export function TicketProvider({ children }: { children: React.ReactNode }) {
       facultyId: "", createdByUserId: user.id, createdAt: new Date().toISOString(),
     };
     addTicket(ticket);
+    addTicketActivity({ ticketId: ticket.id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "created", content: "Ocorrência registada pelo solicitante." });
     await refresh();
     return ticket;
   }, [isApiMode, user, refresh]);
@@ -103,23 +104,24 @@ export function TicketProvider({ children }: { children: React.ReactNode }) {
       await refresh();
       return;
     }
-    if (changes.priority) {
+    const current = tickets.find((item) => item.id === id);
+    if (changes.priority && changes.priority !== current?.priority) {
       await apiRequest("/api/v1/tickets/" + id + "/priority", { method: "PATCH", body: JSON.stringify({ priority: changes.priority }) });
     }
-    if (Object.prototype.hasOwnProperty.call(changes, "assignedToUserId")) {
+    if (Object.prototype.hasOwnProperty.call(changes, "assignedToUserId") && changes.assignedToUserId !== current?.assignedToUserId) {
       if (!changes.assignedToUserId) throw new Error("A API ainda não disponibiliza a remoção directa de atribuição.");
       await apiRequest("/api/v1/tickets/" + id + "/assignment", { method: "PATCH", body: JSON.stringify({ operatorId: changes.assignedToUserId }) });
     }
-    if (changes.diagnosis?.trim()) {
+    if (changes.diagnosis?.trim() && changes.diagnosis.trim() !== (current?.diagnosis ?? "")) {
       await apiRequest("/api/v1/tickets/" + id + "/diagnosis", { method: "POST", body: JSON.stringify({ content: changes.diagnosis.trim() }) });
     }
-    if (changes.status) {
+    if (changes.status && changes.status !== current?.status) {
       await apiRequest("/api/v1/tickets/" + id + "/status", { method: "PATCH", body: JSON.stringify({ status: changes.status, intervention: changes.intervention }) });
-    } else if (changes.intervention?.trim()) {
+    } else if (changes.intervention?.trim() && changes.intervention.trim() !== (current?.intervention ?? "")) {
       throw new Error("A intervenção é registada ao actualizar o estado do ticket.");
     }
     await refresh();
-  }, [isApiMode, refresh]);
+  }, [isApiMode, refresh, tickets]);
 
   const addActivity = useCallback(async (activity: Omit<TicketActivity, "id" | "createdAt">) => {
     if (isApiMode) {
@@ -143,15 +145,21 @@ export function TicketProvider({ children }: { children: React.ReactNode }) {
 
   const confirmResolution = useCallback(async (id: string) => {
     if (isApiMode) await apiRequest("/api/v1/tickets/" + id + "/confirm-resolution", { method: "POST" });
-    else updateDemoTicket(id, { status: "fechado", resolutionConfirmedAt: new Date().toISOString() });
+    else {
+      updateDemoTicket(id, { status: "fechado", resolutionConfirmedAt: new Date().toISOString() });
+      if (user) addTicketActivity({ ticketId: id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "resolution_confirmed", content: "O solicitante confirmou a resolução e encerrou a ocorrência." });
+    }
     await refresh();
-  }, [isApiMode, refresh]);
+  }, [isApiMode, refresh, user]);
 
   const reopenTicket = useCallback(async (id: string) => {
     if (isApiMode) await apiRequest("/api/v1/tickets/" + id + "/reopen", { method: "POST" });
-    else updateDemoTicket(id, { status: "aberto", resolvedAt: undefined, resolutionConfirmedAt: undefined, reopenedAt: new Date().toISOString() });
+    else {
+      updateDemoTicket(id, { status: "aberto", resolvedAt: undefined, resolutionConfirmedAt: undefined, reopenedAt: new Date().toISOString() });
+      if (user) addTicketActivity({ ticketId: id, authorId: user.id, authorName: user.name, authorRole: user.role, type: "reopened", content: "O solicitante reabriu a ocorrência porque o problema persiste ou voltou a ocorrer." });
+    }
     await refresh();
-  }, [isApiMode, refresh]);
+  }, [isApiMode, refresh, user]);
 
   const value = useMemo(() => ({
     tickets, isLoading, error, refresh, createTicket, updateTicket, addActivity,
