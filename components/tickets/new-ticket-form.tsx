@@ -54,9 +54,20 @@ export function NewTicketForm() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    try {
+      const storedDepartments = localStorage.getItem("support-ms-departments");
+      const storedSectors = localStorage.getItem("support-ms-sectors");
+      if (storedDepartments) setDepartmentOptions(JSON.parse(storedDepartments));
+      if (storedSectors) setSectorOptions(JSON.parse(storedSectors));
+    } catch {
+      // Mantém as opções iniciais da demonstração.
+    }
+  }, []);
+
   const selectedDepartment = useMemo(
-    () => departments.find((department) => department.id === departmentId),
-    [departmentId],
+    () => departmentOptions.find((department) => department.id === departmentId),
+    [departmentOptions, departmentId],
   );
 
   function handleSubmit(e: React.FormEvent) {
