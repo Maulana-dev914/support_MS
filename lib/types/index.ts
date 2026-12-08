@@ -31,6 +31,8 @@ export interface User {
   facultyId: string;
   departmentId: string;
   departmentName?: string;
+  facultyName?: string;
+  facultyAcronym?: string;
   sectorName?: string;
   sectorId?: string;
   phone?: string;
@@ -66,7 +68,9 @@ export interface Ticket {
   /** Campos institucionais legados mantidos para compatibilidade com a demo actual. */
   facultyId: string;
   departmentId: string;
+  departmentName?: string;
   sectorName?: string;
+  sectorId?: string;
   category?: string;
   equipmentType?: string;
   equipmentBrand?: string;
