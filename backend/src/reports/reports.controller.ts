@@ -9,7 +9,7 @@ import { ReportsService } from "./reports.service";
 @Roles(UserRole.manager, UserRole.admin)
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
-  @Get("summary") summary(@Query("from") from?: string, @Query("to") to?: string) {
-    return this.reports.summary(from, to);
+  @Get("summary") summary(@Query("from") from?: string, @Query("to") to?: string, @Query("category") category?: string) {
+    return this.reports.summary(from, to, category);
   }
 }
