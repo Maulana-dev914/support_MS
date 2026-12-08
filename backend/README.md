@@ -4,7 +4,7 @@ Backend independente do frontend estático do Support_MS. A API está sob o pref
 
 ## Estado
 
-**Implementação funcional inicial, ainda não aprovada para produção.** Inclui autenticação com Argon2id, access tokens assinados, sessões renováveis com tokens opacos armazenados apenas como hash, RBAC, autorização por propriedade dos tickets, gestão inicial de utilizadores, estrutura organizacional, fluxo de tickets, auditoria de operações críticas e rate limiting. Ainda faltam migrações aplicadas, PostgreSQL alojado, integração do frontend, anexos, notificações, testes de integração/E2E e revisão de segurança independente. A primeira versão da configuração SLA, calendários úteis, feriados e relatórios agregados já está implementada.
+**Implementação funcional inicial, ainda não aprovada para produção.** Inclui autenticação com Argon2id, access tokens assinados, sessões renováveis com tokens opacos armazenados apenas como hash, RBAC, autorização por propriedade dos tickets, gestão inicial de utilizadores, estrutura organizacional, fluxo de tickets, auditoria de operações críticas e rate limiting. As migrações Prisma estão versionadas e são aplicadas numa instância PostgreSQL efémera pelo CI; ainda falta uma base PostgreSQL persistente alojada e a integração do frontend. A API já inclui recuperação de palavra-passe e notificações transaccionais por e-mail (entrega dependente de Resend configurado), mas ainda faltam anexos privados, fila persistente/reenvio de e-mails, testes de integração/E2E e revisão de segurança independente. A primeira versão da configuração SLA, calendários úteis, feriados e relatórios agregados já está implementada.
 
 ## Requisitos e configuração local
 
@@ -30,7 +30,7 @@ A API escuta por omissão em `http://localhost:4000`.
 - `PORT`: porta HTTP.
 - `CORS_ORIGINS`: lista separada por vírgulas com origens exactas autorizadas.
 - `SESSION_SECRET`: segredo aleatório com pelo menos 32 caracteres; usado para assinar access tokens.
-- `BOOTSTRAP_ADMIN_SECRET`: segredo temporário, com pelo menos 24 caracteres, para criar o primeiro administrador. Remover do ambiente após o provisionamento inicial.
+- `BOOTSTRAP_ADMIN_SECRET`: segredo temporário, com pelo menos 24 caracteres, para criar o primeiro administrador. Remover do ambiente após o provisionamento inicial.\n- `RESEND_API_KEY` e `MAIL_FROM`: credenciais e remetente verificado para recuperação de palavra-passe e notificações.\n- `FRONTEND_URL`: URL pública do frontend para construir links de recuperação.
 
 Gerar segredos localmente com `openssl rand -base64 48`. Nunca colocar valores reais no Git, frontend ou documentação pública.
 
@@ -109,7 +109,7 @@ A auditoria integral do backend ainda reporta vulnerabilidades em dependências 
 3. A estratégia final de sessão no browser depende da decisão de domínio próprio para frontend e API. Não colocar refresh tokens em localStorage.
 4. O rate limit actual é por processo; em produção deve ser complementado por limites no proxy/gateway ou armazenamento partilhado.
 5. O provisionamento inicial deve ser executado uma vez e o segredo removido imediatamente.
-6. Não há ainda recuperação de palavra-passe, MFA, anexos privados, e-mail ou notificações. Os relatórios e SLA já consultam o banco, mas precisam de testes com PostgreSQL real.
+6. Recuperação de palavra-passe e notificações de tickets estão implementadas no backend, mas a entrega real depende de configurar e validar Resend e domínio remetente. Ainda faltam MFA, anexos privados e fila persistente com reenvio. Os relatórios e SLA precisam de validação operacional com PostgreSQL persistente.
 7. Os registos de auditoria são append-only na aplicação, mas a imutabilidade forte exige permissões/regras também na base de dados e política de retenção.
 8. A verificação de capacidade usa transacção Serializable; o tratamento de conflitos concorrentes e testes de carga devem ser validados contra PostgreSQL real.
 9. O SLA calcula minutos úteis com fuso horário, horários semanais e feriados. A pausa automática quando o ticket fica pendente ainda não está implementada; os campos de pausa existem no modelo, mas não são activados pelo fluxo.
