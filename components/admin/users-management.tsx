@@ -46,7 +46,17 @@ function initials(name: string) {
 
 export function UsersManagement() {
   const { user: currentUser, users, adminSaveUser } = useAuth();
-  const [faculties, setFaculties] = useState(initialFaculties);\n  const [departments, setDepartments] = useState(initialDepartments);\n  useEffect(() => {\n    try {\n      const savedFaculties = localStorage.getItem("support-ms-faculties");\n      const savedDepartments = localStorage.getItem("support-ms-departments");\n      if (savedFaculties) setFaculties(JSON.parse(savedFaculties));\n      if (savedDepartments) setDepartments(JSON.parse(savedDepartments));\n    } catch { /* Mantém os dados iniciais se o armazenamento estiver inválido. */ }\n  }, []);\n  const [query, setQuery] = useState("");
+  const [faculties, setFaculties] = useState(initialFaculties);
+  const [departments, setDepartments] = useState(initialDepartments);
+  useEffect(() => {
+    try {
+      const savedFaculties = localStorage.getItem("support-ms-faculties");
+      const savedDepartments = localStorage.getItem("support-ms-departments");
+      if (savedFaculties) setFaculties(JSON.parse(savedFaculties));
+      if (savedDepartments) setDepartments(JSON.parse(savedDepartments));
+    } catch { /* Mantém os dados iniciais se o armazenamento estiver inválido. */ }
+  }, []);
+  const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [editing, setEditing] = useState<User | null>(null);
