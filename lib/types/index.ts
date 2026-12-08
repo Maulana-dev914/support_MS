@@ -30,6 +30,7 @@ export interface User {
   role: UserRole;
   facultyId: string;
   departmentId: string;
+  departmentName?: string;
   sectorName?: string;
   sectorId?: string;
   phone?: string;
