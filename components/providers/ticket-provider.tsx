@@ -110,8 +110,11 @@ export function TicketProvider({ children }: { children: React.ReactNode }) {
       await apiRequest("/api/v1/tickets/" + id + "/priority", { method: "PATCH", body: JSON.stringify({ priority: changes.priority }) });
     }
     if (Object.prototype.hasOwnProperty.call(changes, "assignedToUserId") && changes.assignedToUserId !== current?.assignedToUserId) {
-      if (!changes.assignedToUserId) throw new Error("A API ainda não disponibiliza a remoção directa de atribuição.");
-      await apiRequest("/api/v1/tickets/" + id + "/assignment", { method: "PATCH", body: JSON.stringify({ operatorId: changes.assignedToUserId }) });
+      if (!changes.assignedToUserId) {
+        await apiRequest("/api/v1/tickets/" + id + "/assignment", { method: "DELETE" });
+      } else {
+        await apiRequest("/api/v1/tickets/" + id + "/assignment", { method: "PATCH", body: JSON.stringify({ operatorId: changes.assignedToUserId }) });
+      }
     }
     if (changes.diagnosis?.trim() && changes.diagnosis.trim() !== (current?.diagnosis ?? "")) {
       await apiRequest("/api/v1/tickets/" + id + "/diagnosis", { method: "POST", body: JSON.stringify({ content: changes.diagnosis.trim() }) });
