@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ClipboardList, Search, Save, UserRound, Wrench } from "lucide-react";
 import { useTickets } from "@/components/providers/ticket-provider";
+import { apiRequest } from "@/lib/api/client";
 import { getDepartment } from "@/lib/mock/data";
 import { useAuth } from "@/components/providers/auth-provider";
 import type { Ticket, TicketPriority, TicketStatus } from "@/lib/types";
@@ -60,13 +61,24 @@ export function ManagerTicketsPanel() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
   const [msg, setMsg] = useState("");
+  const [apiTechnicians, setApiTechnicians] = useState<User[]>([]);
 
   const technicians = useMemo(
-    () => users.filter((user) => user.role === "operator" && (user.accountStatus ?? "active") === "active" && (user.availability ?? "available") !== "unavailable"),
-    [users],
+    () => (isApiMode ? apiTechnicians : users).filter((item) => item.role === "operator" && (item.accountStatus ?? "active") === "active" && (item.availability ?? "available") !== "unavailable"),
+    [users, apiTechnicians, isApiMode],
   );
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!isApiMode) return;
+    void apiRequest<Array<Record<string, any>>>("/api/v1/users").then((rows) => setApiTechnicians(rows.filter((row) => row.role === "operator").map((row) => ({
+      id: row.id, name: row.name, email: row.email, password: "", role: row.role,
+      accountStatus: row.accountStatus, departmentId: row.department?.id ?? "", facultyId: row.department?.organizationalUnit?.id ?? "",
+      availability: row.operatorProfile?.availability ?? "available", maxActiveTickets: row.operatorProfile?.maxActiveTickets ?? 10,
+      specialties: (row.operatorProfile?.specialties ?? []).map((item: { specialty: string }) => item.specialty),
+      profileComplete: Boolean(row.department?.id),
+    } as User)))).catch((cause) => setMsg(cause instanceof Error ? cause.message : "Não foi possível carregar os técnicos."));
+  }, [isApiMode]);
 
   function draftFor(ticket: Ticket): TicketDraft {
     return drafts[ticket.id] ?? {
