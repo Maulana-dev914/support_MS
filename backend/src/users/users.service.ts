@@ -1,8 +1,9 @@
-import { ConflictException, Injectable, NotFoundException, BadRequestException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException, BadRequestException, ForbiddenException } from "@nestjs/common";
 import { TicketStatus } from "@prisma/client";
 import * as argon2 from "argon2";
 import { PrismaService } from "../prisma/prisma.service";
-import { CreateUserDto, UpdateUserDto } from "./users.dto";
+import { CreateUserDto, UpdateOperatorProfileDto, UpdateUserDto } from "./users.dto";
+import { AuthenticatedUser } from "../auth/auth.types";
 
 @Injectable()
 export class UsersService {
@@ -23,7 +24,8 @@ export class UsersService {
     });
   }
 
-  async create(dto: CreateUserDto) {
+  async create(dto: CreateUserDto, actor: AuthenticatedUser) {
+    if (actor.role === "manager" && dto.role !== "operator") throw new ForbiddenException("Gestores só podem criar contas de técnico.");
     if (dto.departmentId) {
       const department = await this.prisma.department.findFirst({ where: { id: dto.departmentId, active: true } });
       if (!department) throw new BadRequestException("Departamento inválido ou inactivo.");
@@ -60,10 +62,11 @@ export class UsersService {
     }
   }
 
-  async update(id: string, dto: UpdateUserDto) {
+  async update(id: string, dto: UpdateUserDto, actor: AuthenticatedUser) {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.user.findUnique({ where: { id } });
       if (!existing) throw new NotFoundException("Utilizador não encontrado.");
+      if (actor.role === "manager" && (existing.role !== "operator" || (dto.role && dto.role !== "operator"))) throw new ForbiddenException("Gestores só podem gerir contas de técnico.");
 
       if (existing.role === "admin" && existing.accountStatus === "active" &&
           ((dto.accountStatus && dto.accountStatus !== "active") || (dto.role && dto.role !== "admin"))) {
@@ -122,4 +125,30 @@ export class UsersService {
       return updated;
     }, { isolationLevel: "Serializable" });
   }
+  async updateOperatorProfile(id: string, dto: UpdateOperatorProfileDto, actor: AuthenticatedUser) {
+    const user = await this.prisma.user.findUnique({ where: { id }, include: { operatorProfile: true } });
+    if (!user || user.role !== "operator" || !user.operatorProfile) throw new NotFoundException("Perfil de técnico não encontrado.");
+    if (dto.maxActiveTickets !== undefined) {
+      const active = await this.prisma.ticket.count({
+        where: { assignedOperatorId: id, status: { in: [TicketStatus.aberto, TicketStatus.pendente, TicketStatus.em_progresso] } },
+      });
+      if (dto.maxActiveTickets < active) throw new BadRequestException("O limite não pode ser inferior ao número de tickets activos atribuídos.");
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.operatorProfile.update({
+        where: { userId: id },
+        data: { availability: dto.availability, maxActiveTickets: dto.maxActiveTickets },
+      });
+      if (dto.specialties) {
+        await tx.operatorSpecialty.deleteMany({ where: { userId: id } });
+        if (dto.specialties.length) {
+          await tx.operatorSpecialty.createMany({ data: dto.specialties.map((specialty) => ({ userId: id, specialty: specialty.trim() })).filter((item) => item.specialty.length > 0), skipDuplicates: true });
+        }
+      }
+      const profile = await tx.operatorProfile.findUnique({ where: { userId: id }, include: { specialties: true } });
+      await tx.auditLog.create({ data: { actorId: actor.id, action: "operator.profile_updated", entityType: "user", entityId: id } });
+      return profile;
+    });
+  }
+
 }
