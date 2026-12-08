@@ -30,13 +30,13 @@
 | Base de conhecimento | Conteúdo inicial; gestão editorial pendente |
 | SLA | Regras indicativas locais; calendário real pendente |
 | Utilizadores e estrutura institucional | Gestão demonstrativa local |
-| Backend/API | Fundação NestJS criada; apenas health endpoints, sem autenticação ou módulos de negócio |
+| Backend/API | NestJS com autenticação inicial, RBAC, gestão de utilizadores, estrutura, tickets, actividades e health endpoints; ainda sem DB ligada |
 | PostgreSQL e migrações | Schema Prisma criado e em validação; sem base ligada ou migrações aplicadas |
-| Autenticação e autorização server-side | Por implementar |
+| Autenticação Argon2id, sessões rotativas, RBAC e autorização por propriedade | Implementação inicial; falta teste de segurança e decisão final de sessão do browser |
 | Notificações e e-mail | Por implementar |
 | Auditoria centralizada | Por implementar |
 | Anexos privados | Por implementar |
-| Testes automatizados | Em preparação; CI valida TypeScript e build |
+| Testes automatizados | CI valida Prisma, TypeScript e build; testes de integração/E2E ainda pendentes |
 
 ## Fase 1 — Consolidar o frontend
 
@@ -61,13 +61,13 @@
 - [x] Definir primeiro schema Prisma para PostgreSQL (validação CI em curso).
 - [ ] Configurar PostgreSQL e gestão de segredos.
 - [ ] Criar projecto NestJS e pipeline CI próprio.
-- [ ] Criar schema Prisma e migrações.
+- [x] Criar schema Prisma; [ ] gerar/rever e aplicar migrações com PostgreSQL real.
 - [ ] Implementar autenticação Argon2id e sessões seguras.
 - [ ] Implementar RBAC e autorização por propriedade.
 - [ ] Implementar API de utilizadores, estrutura e tickets.
 - [ ] Implementar intervenções, comentários e histórico append-only.
 - [ ] Implementar anexos privados.
-- [ ] Integrar frontend com API por variável de ambiente.
+- [ ] Integrar frontend com API por variável de ambiente e estratégia segura de sessão.
 - [ ] Remover credenciais e autenticação simulada da experiência de produção.
 
 ## Fase 3 — Operações e SLA
