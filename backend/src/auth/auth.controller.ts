@@ -1,0 +1,15 @@
+import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from "@nestjs/common";
+import { AccessTokenGuard } from "./access-token.guard";
+import { AuthService } from "./auth.service";
+import { CurrentUser } from "./current-user.decorator";
+import { BootstrapAdminDto, LoginDto, RefreshDto } from "./dto";
+import { AuthenticatedUser } from "./auth.types";
+@Controller("auth")
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+  @Post("bootstrap-admin") bootstrap(@Body() dto: BootstrapAdminDto) { return this.auth.bootstrapAdmin(dto); }
+  @Post("login") @HttpCode(HttpStatus.OK) login(@Body() dto: LoginDto) { return this.auth.login(dto); }
+  @Post("refresh") @HttpCode(HttpStatus.OK) refresh(@Body() dto: RefreshDto) { return this.auth.refresh(dto.refreshToken); }
+  @Post("logout") @UseGuards(AccessTokenGuard) @HttpCode(HttpStatus.OK)
+  logout(@CurrentUser() user: AuthenticatedUser) { return this.auth.logout(user.id, user.sessionId); }
+}
