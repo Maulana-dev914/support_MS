@@ -60,7 +60,7 @@ As respostas de login e refresh incluem access token (10 minutos) e refresh toke
 - `POST /api/v1/tickets`: criar ticket.
 - `GET /api/v1/tickets`: listar tickets dentro do âmbito do perfil.
 - `GET /api/v1/tickets/:id`: detalhe com autorização por propriedade/atribuição.
-- `POST /api/v1/tickets/:id/activities`: comentário.
+- `POST /api/v1/tickets/:id/activities`: comentário.\n- `POST /api/v1/tickets/:id/diagnosis`: diagnóstico técnico.
 - `PATCH /api/v1/tickets/:id/status`: técnico/gestor actualiza estado; intervenção obrigatória ao resolver.
 - `PATCH /api/v1/tickets/:id/priority`: gestor/admin altera prioridade.
 - `PATCH /api/v1/tickets/:id/assignment`: gestor/admin atribui técnico, com verificação de disponibilidade e capacidade no servidor.
