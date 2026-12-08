@@ -2,7 +2,7 @@ import { ConflictException, Injectable, NotFoundException, BadRequestException, 
 import { TicketStatus } from "@prisma/client";
 import * as argon2 from "argon2";
 import { PrismaService } from "../prisma/prisma.service";
-import { CreateUserDto, UpdateOperatorProfileDto, UpdateUserDto } from "./users.dto";
+import { CreateUserDto, UpdateOperatorProfileDto, UpdateSelfProfileDto, UpdateUserDto } from "./users.dto";
 import { AuthenticatedUser } from "../auth/auth.types";
 
 @Injectable()
@@ -148,6 +148,36 @@ export class UsersService {
       const profile = await tx.operatorProfile.findUnique({ where: { userId: id }, include: { specialties: true } });
       await tx.auditLog.create({ data: { actorId: actor.id, action: "operator.profile_updated", entityType: "user", entityId: id } });
       return profile;
+    });
+  }
+
+  async updateSelfProfile(actor: AuthenticatedUser, dto: UpdateSelfProfileDto) {
+    if (dto.departmentId) {
+      const department = await this.prisma.department.findFirst({ where: { id: dto.departmentId, active: true } });
+      if (!department) throw new BadRequestException("Departamento inválido ou inactivo.");
+    }
+    if (dto.sectorId) {
+      const targetDepartmentId = dto.departmentId ?? (await this.prisma.user.findUnique({ where: { id: actor.id }, select: { departmentId: true } }))?.departmentId;
+      if (!targetDepartmentId) throw new BadRequestException("Seleccione o departamento antes do sector.");
+      const sector = await this.prisma.sector.findFirst({ where: { id: dto.sectorId, departmentId: targetDepartmentId, active: true } });
+      if (!sector) throw new BadRequestException("O sector não pertence ao departamento.");
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: actor.id },
+        data: { name: dto.name?.trim(), departmentId: dto.departmentId, sectorId: dto.sectorId, phone: dto.phone, jobTitle: dto.jobTitle },
+        include: { department: { include: { organizationalUnit: true } }, sector: true },
+      });
+      await tx.auditLog.create({ data: { actorId: actor.id, action: "user.profile_updated", entityType: "user", entityId: actor.id } });
+      return {
+        id: updated.id, name: updated.name, email: updated.email, role: updated.role,
+        departmentId: updated.departmentId ?? "", departmentName: updated.department?.name ?? "",
+        sectorId: updated.sectorId ?? "", sectorName: updated.sector?.name ?? "",
+        facultyId: updated.department?.organizationalUnit.id ?? "",
+        facultyName: updated.department?.organizationalUnit.name ?? "",
+        facultyAcronym: updated.department?.organizationalUnit.acronym ?? "",
+        phone: updated.phone ?? "", jobTitle: updated.jobTitle ?? "",
+      };
     });
   }
 
