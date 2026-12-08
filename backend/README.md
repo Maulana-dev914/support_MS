@@ -47,14 +47,15 @@ Gerar segredos localmente com `openssl rand -base64 48`. Nunca colocar valores r
 - `POST /api/v1/auth/logout`: revoga a sessão autenticada.
 - `GET /api/v1/auth/me`: perfil da sessão actual.
 
-As respostas de login e refresh incluem access token (10 minutos) e refresh token rotativo (7 dias). Enviar o access token em `Authorization: Bearer <token>`. O backend guarda apenas o hash SHA-256 do refresh token. Não persistir tokens em localStorage. A integração do browser deve manter tokens em memória até ser definida uma origem de frontend/API sob domínio próprio que permita cookies Secure, HttpOnly e SameSite adequados. O GitHub Pages e um backend noutro domínio são origens/sites distintos; não presumir que cookies cross-site funcionam em todos os browsers.
+As respostas de login e refresh incluem o perfil organizacional básico, access token (10 minutos) e refresh token rotativo (7 dias). Enviar o access token em `Authorization: Bearer <token>`. O backend guarda apenas o hash SHA-256 do refresh token. Não persistir tokens em localStorage. A integração do browser deve manter tokens em memória até ser definida uma origem de frontend/API sob domínio próprio que permita cookies Secure, HttpOnly e SameSite adequados. O GitHub Pages e um backend noutro domínio são origens/sites distintos; não presumir que cookies cross-site funcionam em todos os browsers.
 
 ### Utilizadores e organização
 - `GET /api/v1/users`: administrador/gestor.
 - `POST /api/v1/users`: administrador cria utilizadores.
-- `PATCH /api/v1/users/:id`: administrador actualiza perfil, função e estado.
+- `PATCH /api/v1/users/:id`: administrador actualiza utilizadores; gestor pode gerir apenas contas de técnico.
+- `PATCH /api/v1/users/:id/operator-profile`: gestor/admin actualiza disponibilidade, capacidade e especialidades do técnico.
 - `GET /api/v1/organization/structure`: estrutura activa.
-- `POST /api/v1/organization/units`, `/departments`, `/sectors`: administrador gere estrutura.
+- `POST`, `PATCH` e `DELETE /api/v1/organization/units`, `/departments`, `/sectors`: administrador gere e desactiva logicamente a estrutura.
 
 ### Tickets
 - `POST /api/v1/tickets`: criar ticket.
@@ -64,6 +65,8 @@ As respostas de login e refresh incluem access token (10 minutos) e refresh toke
 - `PATCH /api/v1/tickets/:id/status`: técnico/gestor actualiza estado; intervenção obrigatória ao resolver.
 - `PATCH /api/v1/tickets/:id/priority`: gestor/admin altera prioridade.
 - `PATCH /api/v1/tickets/:id/assignment`: gestor/admin atribui técnico, com verificação de disponibilidade e capacidade no servidor.
+- `DELETE /api/v1/tickets/:id/assignment`: gestor/admin remove uma atribuição activa.
+- `POST /api/v1/tickets/:id/intervention`: técnico/gestor regista a intervenção.
 - `POST /api/v1/tickets/:id/confirm-resolution`: solicitante confirma encerramento.
 - `POST /api/v1/tickets/:id/reopen`: solicitante reabre ticket encerrado.
 
