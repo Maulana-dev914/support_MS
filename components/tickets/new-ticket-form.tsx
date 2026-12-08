@@ -35,7 +35,7 @@ const equipmentTypes = [
 ];
 
 const fieldClass =
-  "flex h-10 w-full rounded-md border border-sky-200 bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-sky-700";
+  "flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20";
 
 export function NewTicketForm() {
   const { user, isApiMode } = useAuth();
@@ -114,14 +114,14 @@ export function NewTicketForm() {
   }
   if (success) {
     return (
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
-        <p className="font-semibold">Ocorrência registada com sucesso!</p>
-        <p className="mt-1 text-sm opacity-90">
-          A equipa de TI irá analisar e atribuir a ocorrência. Poderá acompanhar o ticket em Meus Chamados.
-        </p>
-        <Button className="mt-4 border-sky-200" variant="outline" onClick={() => setSuccess(false)}>
-          Registar outra ocorrência
-        </Button>
+      <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-6 sm:p-8">
+        <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600"><CheckCircle2 className="size-6" /></div>
+        <p className="mt-4 text-lg font-semibold text-foreground">Ocorrência registada com sucesso!</p>
+        <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">A equipa de TI irá analisar e atribuir a ocorrência. Poderá acompanhar o estado e as actualizações na sua lista de chamados.</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link href="/requester/tickets" className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Acompanhar chamados</Link>
+          <Button variant="outline" onClick={() => setSuccess(false)}>Registar outra ocorrência</Button>
+        </div>
       </div>
     );
   }
@@ -135,8 +135,8 @@ export function NewTicketForm() {
         </p>
       </div>
 
-      <section className="space-y-4">
-        <h3 className="text-base font-semibold">Informações da ocorrência</h3>
+      <section className="space-y-5 rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+        <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">01 · Ocorrência</p><h3 className="mt-1 text-base font-semibold">Informações do problema</h3><p className="mt-1 text-sm text-muted-foreground">Descreva o que aconteceu e onde precisa de assistência.</p></div>
         <div className="space-y-2">
           <Label htmlFor="ticket-title">Assunto / título do problema *</Label>
           <Input id="ticket-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Computador não liga" required />
