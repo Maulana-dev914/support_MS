@@ -338,6 +338,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       register,
       updateProfile,
       adminSaveUser,
+      managerSaveOperator,
       requestPasswordReset,
       resetPassword,
       pendingCode,
