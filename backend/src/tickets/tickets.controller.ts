@@ -23,6 +23,10 @@ export class TicketsController {
   }
   @Post(":id/diagnosis") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
   addDiagnosis(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CreateDiagnosisDto) { return this.tickets.addDiagnosis(user, id, dto.content); }
+  @Post(":id/intervention") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
+  addIntervention(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CreateDiagnosisDto) {
+    return this.tickets.addIntervention(user, id, dto.content);
+  }
   @Patch(":id/status") @Roles(UserRole.operator, UserRole.manager, UserRole.admin)
   updateStatus(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateTicketStatusDto) {
     return this.tickets.updateStatus(user, id, dto);
