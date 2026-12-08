@@ -1,0 +1,111 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useAuth } from "@/components/providers/auth-provider";
+import { loadTickets, updateTicket } from "@/lib/mock/tickets";
+import { getDepartment, getFaculty } from "@/lib/mock/data";
+import type { Ticket, TicketPriority, TicketStatus } from "@/lib/types";
+
+type PageKind = "analytics" | "reports" | "department" | "priority" | "knowledge" | "assets" | "history" | "help" | "support";
+const statusLabels: Record<TicketStatus, string> = { aberto: "Novo", pendente: "Pendente", em_progresso: "Em resolução", resolvido: "Resolvido", fechado: "Encerrado" };
+const priorityLabels: Record<string, string> = { baixa: "Baixa", media: "Média", alta: "Alta", urgente: "Crítica", "null": "Por classificar" };
+const dateLabel = (value: string) => new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium" }).format(new Date(value));
+const hoursBetween = (a: string, b: string) => Math.max(0, (new Date(b).getTime() - new Date(a).getTime()) / 3600000);
+
+function Metric({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+  return <div className="rounded-xl border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>{hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}</div>;
+}
+function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return <section className="space-y-3"><div><h2 className="text-base font-semibold">{title}</h2>{description && <p className="text-sm text-muted-foreground">{description}</p>}</div>{children}</section>;
+}
+function TicketTable({ tickets, onConfirm }: { tickets: Ticket[]; onConfirm?: (ticket: Ticket) => void }) {
+  if (!tickets.length) return <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Não existem ocorrências para apresentar nesta secção.</div>;
+  return <div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[720px] text-sm"><thead className="bg-muted/50 text-left text-muted-foreground"><tr><th className="p-3 font-medium">Ocorrência</th><th className="p-3 font-medium">Categoria / equipamento</th><th className="p-3 font-medium">Estado</th><th className="p-3 font-medium">Prioridade</th><th className="p-3 font-medium">Data</th>{onConfirm && <th className="p-3 font-medium">Acção</th>}</tr></thead><tbody>{tickets.map(t => <tr key={t.id} className="border-t"><td className="p-3"><p className="font-medium">{t.title}</p><p className="text-xs text-muted-foreground">{t.id}</p></td><td className="p-3">{t.category ?? "Sem categoria"}<p className="text-xs text-muted-foreground">{[t.equipmentType,t.equipmentBrand,t.equipmentModel,t.equipmentIdentifier].filter(Boolean).join(" · ") || "Equipamento não indicado"}</p></td><td className="p-3">{statusLabels[t.status]}</td><td className="p-3">{priorityLabels[t.priority ?? "null"]}</td><td className="p-3">{dateLabel(t.createdAt)}</td>{onConfirm && <td className="p-3">{t.status === "resolvido" ? <button onClick={() => onConfirm(t)} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground">Confirmar resolução</button> : <span className="text-xs text-muted-foreground">—</span>}</td>}</tr>)}</tbody></table></div>;
+}
+function BarList({ entries }: { entries: { label: string; value: number }[] }) {
+  const max = Math.max(1, ...entries.map(e => e.value));
+  if (!entries.length) return <p className="text-sm text-muted-foreground">Ainda não existem dados suficientes.</p>;
+  return <div className="space-y-3">{entries.map(e => <div key={e.label} className="space-y-1"><div className="flex justify-between gap-3 text-sm"><span className="truncate">{e.label}</span><span className="font-medium tabular-nums">{e.value}</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${(e.value / max) * 100}%` }} /></div></div>)}</div>;
+}
+
+export function InsightsPage({ kind }: { kind: PageKind }) {
+  const { user, users } = useAuth();
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [query, setQuery] = useState("");
+  const [period, setPeriod] = useState("all");
+  const [category, setCategory] = useState("all");
+  const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState("");
+  useEffect(() => { setTickets(loadTickets()); }, []);
+  const ownTickets = useMemo(() => tickets.filter(t => t.createdByUserId === user?.id), [tickets, user?.id]);
+  const since = period === "30" ? Date.now() - 30 * 86400000 : period === "90" ? Date.now() - 90 * 86400000 : 0;
+  const filtered = useMemo(() => tickets.filter(t => new Date(t.createdAt).getTime() >= since && (category === "all" || t.category === category)), [tickets, since, category]);
+  const byDepartment = useMemo(() => {
+    const counts = new Map<string, number>();
+    filtered.forEach(t => { const name = getDepartment(t.departmentId)?.name ?? "Departamento não identificado"; counts.set(name, (counts.get(name) ?? 0) + 1); });
+    return [...counts].map(([label,value]) => ({label,value})).sort((a,b) => b.value-a.value);
+  }, [filtered]);
+  const byPriority = useMemo(() => ["urgente","alta","media","baixa"].map(p => ({ label: priorityLabels[p], value: filtered.filter(t => t.priority === p).length })), [filtered]);
+  const byCategory = useMemo(() => {
+    const counts = new Map<string,number>(); filtered.forEach(t => { const c=t.category ?? "Não classificada"; counts.set(c,(counts.get(c)??0)+1); });
+    return [...counts].map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value);
+  }, [filtered]);
+  const avgResolution = useMemo(() => {
+    const done = filtered.filter(t => t.resolvedAt);
+    return done.length ? (done.reduce((sum,t)=>sum+hoursBetween(t.createdAt,t.resolvedAt!),0)/done.length).toFixed(1) : "—";
+  }, [filtered]);
+  const visibleOwn = ownTickets.filter(t => (t.title+" "+t.id+" "+(t.category??"")).toLowerCase().includes(query.toLowerCase()));
+  const equipment = useMemo(() => {
+    const map = new Map<string,{label:string;count:number;last:string;department:string}>();
+    ownTickets.forEach(t => {
+      const label=[t.equipmentType,t.equipmentBrand,t.equipmentModel,t.equipmentIdentifier].filter(Boolean).join(" · ") || "Equipamento não identificado";
+      const key=label.toLowerCase(); const old=map.get(key);
+      map.set(key,{label,count:(old?.count??0)+1,last:!old||t.createdAt>old.last?t.createdAt:old.last,department:getDepartment(t.departmentId)?.name??"—"});
+    });
+    return [...map.values()].sort((a,b)=>b.count-a.count);
+  },[ownTickets]);
+  const filteredKnowledge = useMemo(() => articles.filter(a => (a.title+" "+a.category+" "+a.summary).toLowerCase().includes(query.toLowerCase())),[query]);
+
+  function confirmResolution(ticket: Ticket) {
+    const updated = updateTicket(ticket.id, { status: "fechado" as TicketStatus });
+    setTickets(updated);
+    setNotice(`A resolução de ${ticket.id} foi confirmada e a ocorrência foi encerrada.`);
+  }
+  function sendSupport() {
+    if (message.trim().length < 15) { setNotice("Descreva o pedido com pelo menos 15 caracteres."); return; }
+    try {
+      const key="support-ms-support-requests"; const current=JSON.parse(localStorage.getItem(key)??"[]") as unknown[];
+      current.unshift({id:`SUP-${Date.now()}`,userId:user?.id,message:message.trim(),createdAt:new Date().toISOString(),status:"recebido"});
+      localStorage.setItem(key,JSON.stringify(current)); setMessage(""); setNotice("Pedido registado nesta demonstração. Na versão operacional será enviado à equipa através da API.");
+    } catch { setNotice("Não foi possível registar o pedido."); }
+  }
+
+  const title: Record<PageKind,string> = {analytics:"Analytics do sistema",reports:"Relatórios gerais",department:"Relatório por departamento",priority:"Relatório por prioridade",knowledge:"Base de conhecimento",assets:"Equipamentos declarados",history:"Histórico das minhas ocorrências",help:"Centro de ajuda",support:"Contactar o suporte"};
+  const description: Record<PageKind,string> = {analytics:"Visão consolidada da actividade e dos indicadores do Support_MS.",reports:"Acompanhe volume, estados, prioridades e tempos de resolução.",department:"Compare a incidência de ocorrências entre departamentos.",priority:"Analise a distribuição e evolução das prioridades.",knowledge:"Procedimentos e orientações para diagnóstico e resolução de problemas comuns.",assets:"Lista automática dos equipamentos que indicou ao registar ocorrências. Não é um inventário patrimonial.",history:"Consulte as ocorrências que registou e confirme as resoluções concluídas.",help:"Orientações rápidas para utilizar o Support_MS.",support:"Envie uma mensagem à equipa responsável pelo Support_MS."};
+
+  return <div className="w-full min-w-0 space-y-6 pb-8">
+    <div><p className="text-sm text-muted-foreground">Support_MS / {title[kind]}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">{title[kind]}</h1><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description[kind]}</p></div>
+    {notice && <div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{notice}</div>}
+    {(kind==="analytics"||kind==="reports"||kind==="department"||kind==="priority") && <>
+      <div className="flex flex-wrap items-center gap-2"><label className="text-sm text-muted-foreground" htmlFor="report-period">Período</label><select id="report-period" value={period} onChange={e=>setPeriod(e.target.value)} className="h-9 rounded-lg border bg-background px-3 text-sm"><option value="all">Todo o período</option><option value="90">Últimos 90 dias</option><option value="30">Últimos 30 dias</option></select><label className="ml-2 text-sm text-muted-foreground" htmlFor="report-category">Categoria</label><select id="report-category" value={category} onChange={e=>setCategory(e.target.value)} className="h-9 rounded-lg border bg-background px-3 text-sm"><option value="all">Todas</option>{[...new Set(tickets.map(t=>t.category).filter(Boolean) as string[])].map(c=><option key={c}>{c}</option>)}</select><span className="text-xs text-muted-foreground">Demonstração: dados locais do navegador.</span></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Ocorrências no período" value={filtered.length}/><Metric label="Em aberto / pendentes" value={filtered.filter(t=>t.status==="aberto"||t.status==="pendente").length}/><Metric label="Em resolução" value={filtered.filter(t=>t.status==="em_progresso").length}/><Metric label="Tempo médio até resolução" value={avgResolution==="—"?"—":`${avgResolution} h`} hint="Calculado apenas para tickets com data de resolução."/></div>
+      {(kind==="analytics"||kind==="reports"||kind==="department") && <div className="grid gap-5 lg:grid-cols-2"><Section title="Ocorrências por departamento"><BarList entries={byDepartment}/></Section><Section title="Ocorrências por categoria"><BarList entries={byCategory}/></Section></div>}
+      {(kind==="analytics"||kind==="reports"||kind==="priority") && <div className="grid gap-5 lg:grid-cols-2"><Section title="Distribuição por prioridade"><BarList entries={byPriority}/></Section><Section title="Estado das ocorrências"><BarList entries={Object.entries(statusLabels).map(([key,label])=>({label,value:filtered.filter(t=>t.status===key).length}))}/></Section></div>}
+      <Section title="Registos incluídos" description="Lista dos tickets que alimentam os indicadores acima."><TicketTable tickets={filtered}/></Section>
+    </>}
+    {kind==="knowledge" && <><div className="max-w-xl"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar artigos, categorias ou palavras-chave…" className="h-10 w-full rounded-lg border bg-background px-3 text-sm"/></div><div className="grid gap-3 md:grid-cols-2">{filteredKnowledge.map(a=><article key={a.id} className="rounded-xl border bg-card p-4"><div className="flex items-center justify-between gap-2"><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{a.category}</span><span className="text-xs text-muted-foreground">{a.level}</span></div><h2 className="mt-3 font-semibold">{a.title}</h2><p className="mt-2 text-sm text-muted-foreground">{a.summary}</p><ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">{a.steps.map(s=><li key={s}>{s}</li>)}</ol></article>)}</div><p className="text-xs text-muted-foreground">Artigos iniciais demonstrativos. A publicação e edição por gestores será integrada numa fase posterior.</p></>}
+    {kind==="assets" && <><div className="grid gap-3 sm:grid-cols-3"><Metric label="Equipamentos declarados" value={equipment.filter(e=>e.label!=="Equipamento não identificado").length}/><Metric label="Ocorrências associadas" value={ownTickets.length}/><Metric label="Com identificação em falta" value={ownTickets.filter(t=>!t.equipmentType&&!t.equipmentIdentifier).length}/></div><Section title="Equipamentos identificados nos teus registos" description="Os equipamentos são agrupados a partir das informações que introduziste nos tickets.">{equipment.length?<div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[600px] text-sm"><thead className="bg-muted/50 text-left"><tr><th className="p-3">Equipamento declarado</th><th className="p-3">Ocorrências</th><th className="p-3">Departamento indicado</th><th className="p-3">Último registo</th></tr></thead><tbody>{equipment.map(e=><tr key={e.label} className="border-t"><td className="p-3 font-medium">{e.label}</td><td className="p-3">{e.count}</td><td className="p-3">{e.department}</td><td className="p-3">{dateLabel(e.last)}</td></tr>)}</tbody></table></div>:<p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Ainda não existem equipamentos declarados nos teus tickets.</p>}</Section><Link href="/requester/new-ticket" className="inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Registar ocorrência</Link></>}
+    {kind==="history" && <><div className="flex flex-wrap items-center gap-3"><Metric label="Total registado" value={ownTickets.length}/><Metric label="Resolvidos" value={ownTickets.filter(t=>t.status==="resolvido"||t.status==="fechado").length}/><Metric label="Em acompanhamento" value={ownTickets.filter(t=>t.status!=="resolvido"&&t.status!=="fechado").length}/></div><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar por assunto, código ou categoria…" className="h-10 w-full max-w-xl rounded-lg border bg-background px-3 text-sm"/><TicketTable tickets={visibleOwn} onConfirm={confirmResolution}/><p className="text-xs text-muted-foreground">Ao confirmar uma ocorrência resolvida, esta passa ao estado Encerrado. Se a resolução não estiver correcta, contacte a equipa de TI antes de confirmar.</p></>}
+    {kind==="help" && <div className="grid gap-3 md:grid-cols-2">{[{title:"Registar uma ocorrência",text:"Aceda a Nova ocorrência, escolha a categoria, indique o departamento, sector, localização e descreva o problema. Identifique o equipamento manualmente quando aplicável.",href:"/requester/new-ticket"},{title:"Acompanhar pedidos",text:"Consulte Meus chamados para ver o estado actual e o histórico para rever ocorrências anteriores.",href:"/requester/tickets"},{title:"Confirmar uma resolução",text:"Quando a equipa de TI marcar uma ocorrência como resolvida, abra o Histórico e confirme apenas se o problema estiver efectivamente resolvido.",href:"/requester/history"},{title:"Contactar o suporte",text:"Se precisar de esclarecimentos ou encontrar dificuldades na utilização, envie uma mensagem à equipa.",href:"/support"}].map(item=><Link key={item.title} href={item.href} className="rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40"><h2 className="font-semibold">{item.title}</h2><p className="mt-2 text-sm text-muted-foreground">{item.text}</p><span className="mt-3 inline-block text-sm font-medium text-primary">Abrir secção →</span></Link>)}</div>}
+    {kind==="support" && <div className="max-w-2xl space-y-4 rounded-xl border bg-card p-5"><div><h2 className="font-semibold">Novo pedido de apoio</h2><p className="text-sm text-muted-foreground">Descreva a dificuldade encontrada. Não inclua palavras-passe ou informação confidencial.</p></div><div className="rounded-lg bg-muted/40 p-3 text-sm"><p><strong>Utilizador:</strong> {user?.name ?? "Sessão não identificada"}</p><p><strong>E-mail:</strong> {user?.email ?? "—"}</p></div><textarea value={message} onChange={e=>setMessage(e.target.value)} rows={6} maxLength={2000} placeholder="Descreva o pedido de suporte…" className="w-full rounded-lg border bg-background p-3 text-sm"/><div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">{message.length}/2000 caracteres</span><button onClick={sendSupport} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Registar pedido</button></div><p className="text-xs text-muted-foreground">Nesta demonstração, o pedido fica guardado apenas neste navegador. O envio à equipa será activado com o backend.</p></div>}
+  </div>;
+}
+
+const articles = [
+ {id:"a1",category:"Redes e Internet",level:"Básico",title:"Verificar uma ligação à Internet",summary:"Passos iniciais para diagnosticar uma falha de conectividade.",steps:["Confirme se o Wi-Fi ou cabo de rede está ligado.","Verifique se outros dispositivos conseguem aceder à Internet.","Desactive e volte a activar a ligação de rede.","Registe uma ocorrência se o problema persistir."]},
+ {id:"a2",category:"Computadores e hardware",level:"Básico",title:"Computador não liga",summary:"Verificações seguras antes de encaminhar o equipamento para assistência.",steps:["Confirme a ligação do cabo de alimentação e da tomada.","Verifique se existem indicadores luminosos no equipamento.","Não abra o equipamento nem tente reparações internas.","Registe o modelo e a identificação do computador no ticket."]},
+ {id:"a3",category:"Contas e acessos",level:"Básico",title:"Problemas de acesso a uma aplicação",summary:"Como recolher informação útil quando uma autenticação falha.",steps:["Confirme se está a utilizar o endereço institucional correcto.","Verifique se o erro ocorre noutra sessão ou navegador autorizado.","Não partilhe a palavra-passe com terceiros.","Registe o nome da aplicação e a mensagem de erro, sem dados secretos."]},
+ {id:"a4",category:"Impressoras e periféricos",level:"Básico",title:"Impressora não imprime",summary:"Verificações iniciais para problemas comuns de impressão.",steps:["Confirme se a impressora está ligada e sem alertas visíveis.","Verifique papel e consumíveis, se tiver autorização.","Confirme se seleccionou a impressora correcta.","Registe a localização e o modelo no pedido de assistência."]},
+ {id:"a5",category:"Software e aplicações",level:"Intermédio",title:"Aplicação bloqueada ou sem resposta",summary:"Recolha de evidências para facilitar o diagnóstico técnico.",steps:["Anote o nome e a versão da aplicação, se disponíveis.","Registe a mensagem de erro exacta.","Guarde o trabalho se a aplicação ainda permitir.","Abra um ticket e evite instalar ferramentas não autorizadas."]}
+];
