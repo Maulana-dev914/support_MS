@@ -55,7 +55,7 @@ const textAreaClass =
   "min-h-20 w-full rounded-lg border border-slate-200 bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-slate-700";
 
 export function ManagerTicketsPanel() {
-  const { users } = useAuth();
+  const { users, user } = useAuth();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [drafts, setDrafts] = useState<Record<string, TicketDraft>>({});
   const [search, setSearch] = useState("");
@@ -101,6 +101,13 @@ export function ManagerTicketsPanel() {
       diagnosis: draft.diagnosis.trim() || undefined,
       intervention: draft.intervention.trim() || undefined,
     });
+    const actorId = user?.id ?? "manager";
+    const actorName = user?.name ?? "Gestor de TI";
+    if (draft.priority !== ticket.priority) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"priority",content:"Prioridade definida como "+priorityLabels[draft.priority as TicketPriority]+"."});
+    if (draft.status !== ticket.status) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"status",content:"Estado alterado para "+statusLabels[draft.status]+"."});
+    if (draft.assignedToUserId !== (ticket.assignedToUserId ?? "")) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"assignment",content:draft.assignedToUserId ? "Ocorrência atribuída a um técnico." : "Atribuição removida."});
+    if (draft.diagnosis.trim() && draft.diagnosis.trim() !== (ticket.diagnosis ?? "")) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"diagnosis",content:draft.diagnosis.trim()});
+    if (draft.intervention.trim() && draft.intervention.trim() !== (ticket.intervention ?? "")) addTicketActivity({ticketId:ticket.id,authorId:actorId,authorName:actorName,authorRole:"manager",type:"intervention",content:draft.intervention.trim()});
     setTickets(loadTickets());
     setMsg(`Ocorrência ${ticket.id} actualizada com sucesso.`);
   }
