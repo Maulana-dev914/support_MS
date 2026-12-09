@@ -42,8 +42,8 @@ export function AppSidebar() {
   const department = getDepartment(user.departmentId);
 
   return (
-    <Sidebar collapsible="icon" className="border-r">
-      <SidebarHeader className="border-b px-3 py-4">
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border/80 bg-sidebar">
+      <SidebarHeader className="border-b border-sidebar-border/80 px-3 py-4">
         <Link href={nav[0]?.items[0]?.href ?? "/"} className="flex items-center gap-2">
           <div className="relative size-9 shrink-0">
             <Image
@@ -62,9 +62,9 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="px-2 py-3">
         {nav.map((group, gi) => (
-          <SidebarGroup key={gi}>
+          <SidebarGroup key={gi} className="py-1">
             {group.label && (
               <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             )}
@@ -127,7 +127,7 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="border-t p-3 group-data-[collapsible=icon]:p-2">
+      <SidebarFooter className="border-t border-sidebar-border/80 bg-sidebar/80 p-3 group-data-[collapsible=icon]:p-2">
         <div className="flex flex-col gap-1 group-data-[collapsible=icon]:items-center">
           <p className="truncate text-sm font-medium group-data-[collapsible=icon]:hidden">
             {user.name}
