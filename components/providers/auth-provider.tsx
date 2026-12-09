@@ -168,7 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (email: string, password: string) => {
       const normalized = email.toLowerCase().trim();
       if (!isInstitutionalEmail(normalized)) {
-        return { ok: false, error: `Utilize o seu e-mail Tec Service (${INSTITUTIONAL_DOMAIN}).` };
+        return { ok: false, error: `Utilize o seu endereço de e-mail institucional (${INSTITUTIONAL_DOMAIN}).` };
       }
       return login(normalized, password);
     },
