@@ -81,6 +81,21 @@ export function TicketProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  // Keep all role-specific queues aligned with updates made by other users.
+  // Poll only while visible to avoid unnecessary background requests.
+  useEffect(() => {
+    if (!user) return;
+    const syncVisiblePage = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    const intervalId = window.setInterval(syncVisiblePage, 10000);
+    document.addEventListener("visibilitychange", syncVisiblePage);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", syncVisiblePage);
+    };
+  }, [refresh, user]);
+
   const createTicket = useCallback(async (data: CreateTicketInput) => {
     if (isApiMode) {
       const raw = await apiRequest<RawTicket>("/api/v1/tickets", { method: "POST", body: JSON.stringify(data) });

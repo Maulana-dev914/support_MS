@@ -30,7 +30,6 @@ const statuses: { value: TicketStatus; label: string }[] = [
   { value: "aberto", label: "Novo" },
   { value: "pendente", label: "Pendente" },
   { value: "em_progresso", label: "Em resolução" },
-  { value: "resolvido", label: "Resolvido" },
 ];
 
 const statusLabels: Record<TicketStatus, string> = {

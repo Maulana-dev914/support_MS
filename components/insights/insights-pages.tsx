@@ -205,15 +205,14 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
     })[char] ?? char);
     const generatedAt = new Date();
     const periodLabel = period === "all" ? "Todo o período" : "Últimos " + period + " dias";
-    const rows = filtered.map((ticket) => `<tr>
-      <td>${escapeHtml(ticket.ticketNumber ?? ticket.id)}</td>
-      <td>${escapeHtml(ticket.title)}</td>
-      <td>${escapeHtml(ticket.category ?? "Não classificada")}</td>
-      <td>${escapeHtml(ticket.departmentName ?? getDepartment(ticket.departmentId)?.name ?? "—")}</td>
-      <td>${escapeHtml(statusLabels[ticket.status])}</td>
-      <td>${escapeHtml(priorityLabels[ticket.priority ?? "null"])}</td>
-      <td>${escapeHtml(dateLabel(ticket.createdAt))}</td>
-    </tr>`).join("");
+    const rows = filtered.map((ticket) =>
+      "<tr>" +
+      '<td class="ticket-code">' + escapeHtml(ticket.ticketNumber ?? ticket.id) + "</td>" +
+      '<td><strong>' + escapeHtml(ticket.title) + '</strong><span class="detail">' + escapeHtml(ticket.category ?? "Não classificada") + "</span></td>" +
+      "<td>" + escapeHtml(ticket.departmentName ?? getDepartment(ticket.departmentId)?.name ?? "Departamento não identificado") + "</td>" +
+      '<td><strong>' + escapeHtml(statusLabels[ticket.status]) + '</strong><span class="detail">' + escapeHtml(priorityLabels[ticket.priority ?? "null"]) + " · " + escapeHtml(dateLabel(ticket.createdAt)) + "</span></td>" +
+      "</tr>",
+    ).join("");
     const metrics = [
       ["Ocorrências no período", reportUsesApi ? apiSummary?.totals.total ?? "—" : filtered.length],
       ["Não resolvidos", reportUsesApi ? apiSummary?.totals.open ?? "—" : filtered.filter((ticket) => !["resolvido", "fechado"].includes(ticket.status)).length],
@@ -225,22 +224,36 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
     const breakdown = (heading: string, entries: { label: string; value: number }[]) => `
       <section><h2>${escapeHtml(heading)}</h2>${entries.length ? `<table class="summary"><thead><tr><th>Grupo</th><th>Quantidade</th></tr></thead><tbody>${entries.map((entry) => `<tr><td>${escapeHtml(entry.label)}</td><td>${entry.value}</td></tr>`).join("")}</tbody></table>` : "<p class='muted'>Sem dados para apresentar.</p>"}</section>`;
     const sourceNote = isApiMode
-      ? "Indicadores agregados obtidos da API. A tabela detalhada inclui apenas os tickets actualmente carregados no navegador."
+      ? "Os indicadores consolidados são calculados pelo servidor. A relação detalhada abaixo reflecte os registos carregados nesta sessão e pode não representar todo o histórico se existirem mais de 100 ocorrências."
       : "Relatório gerado com dados locais de demonstração deste navegador. Não representa dados partilhados ou de produção.";
+    const totalCount = reportUsesApi ? apiSummary?.totals.total ?? filtered.length : filtered.length;
+    const openCount = reportUsesApi ? apiSummary?.totals.open ?? 0 : filtered.filter((ticket) => ["aberto", "pendente", "em_progresso"].includes(ticket.status)).length;
+    const resolvedCount = reportUsesApi ? apiSummary?.totals.resolved ?? 0 : filtered.filter((ticket) => ticket.status === "resolvido").length;
+    const closedCount = reportUsesApi ? apiSummary?.totals.closed ?? 0 : filtered.filter((ticket) => ticket.status === "fechado").length;
+    const leadingDepartment = [...byDepartment].sort((a, b) => b.value - a.value)[0];
+    const leadingPriority = [...byPriority].sort((a, b) => b.value - a.value)[0];
+    const narrative = totalCount === 0
+      ? "No período seleccionado não foram encontrados registos de ocorrências. Assim que os pedidos forem registados, este relatório apresentará a evolução do serviço."
+      : "No período analisado foram registadas " + totalCount + " ocorrências. Deste universo, " + openCount + " permanecem por concluir, " + resolvedCount + " foram marcadas como resolvidas e " + closedCount + " foram encerradas após confirmação. " +
+        (leadingDepartment ? "O departamento com maior volume foi " + leadingDepartment.label + ", com " + leadingDepartment.value + " ocorrência(s). " : "") +
+        (leadingPriority ? "A prioridade mais frequente foi " + leadingPriority.label + ", com " + leadingPriority.value + " registo(s). " : "") +
+        "Estes resultados permitem identificar a carga de trabalho, acompanhar pedidos ainda pendentes e orientar a distribuição de recursos da equipa de suporte.";
+
     printWindow.document.open();
     printWindow.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Support_MS — Relatório</title>
       <style>
-        *{box-sizing:border-box}body{font:12px/1.45 Arial,Helvetica,sans-serif;color:#17263b;margin:0;padding:28px}
-        header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #243a58;padding-bottom:14px;margin-bottom:18px}
-        .brand{font-size:22px;font-weight:800;letter-spacing:.2px;color:#243a58}.subtitle{font-size:11px;color:#52647a;margin-top:3px}
-        h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:22px 0 8px;color:#243a58}
-        .meta{text-align:right;color:#52647a;font-size:10px}.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0}
-        .metric{border:1px solid #d8e0ea;border-radius:7px;padding:9px;min-height:58px}.metric span{display:block;font-size:10px;color:#52647a}.metric strong{display:block;font-size:17px;margin-top:5px}
-        table{width:100%;border-collapse:collapse;font-size:10px}th{background:#edf2f7;text-align:left;color:#243a58}th,td{border:1px solid #d8e0ea;padding:7px;vertical-align:top}
-        .summary{max-width:620px}.muted{color:#64748b}.note{margin-top:18px;padding:10px;background:#f2f5f9;border-left:3px solid #37b9c4;font-size:10px}
-        footer{margin-top:28px;padding-top:8px;border-top:1px solid #d8e0ea;color:#64748b;font-size:9px;display:flex;justify-content:space-between}
-        @page{size:A4 landscape;margin:12mm}@media print{body{padding:0}thead{display:table-header-group}tr{break-inside:avoid}section{break-inside:avoid}}
-        @media(max-width:700px){body{padding:14px}.metrics{grid-template-columns:repeat(2,1fr)}header{gap:10px;flex-direction:column}.meta{text-align:left}}
+        *{box-sizing:border-box}body{font:11px/1.6 Arial,Helvetica,sans-serif;color:#17263b;margin:0;padding:26px;max-width:100%}
+        header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #243a58;padding-bottom:14px;margin-bottom:20px;gap:18px}
+        .brand{font-size:23px;font-weight:800;letter-spacing:.2px;color:#243a58}.subtitle{font-size:10px;color:#52647a;margin-top:4px}
+        h1{font-size:21px;line-height:1.25;margin:0 0 5px}h2{font-size:13px;margin:20px 0 7px;color:#243a58;break-after:avoid}
+        p{margin:6px 0}.meta{text-align:right;color:#52647a;font-size:9px;line-height:1.6}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:15px 0}
+        .metric{border:1px solid #d8e0ea;border-radius:7px;padding:9px;min-height:55px}.metric span{display:block;font-size:9px;color:#52647a}.metric strong{display:block;font-size:16px;margin-top:4px;overflow-wrap:anywhere}
+        table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px}th{background:#edf2f7;text-align:left;color:#243a58}th,td{border:1px solid #d8e0ea;padding:6px;vertical-align:top;overflow-wrap:anywhere}th:nth-child(1){width:17%}th:nth-child(2){width:35%}th:nth-child(3){width:25%}th:nth-child(4){width:23%}
+        .ticket-code{font-weight:700;color:#243a58}.detail{display:block;margin-top:3px;color:#64748b;font-size:8px}.summary{max-width:100%}.muted{color:#64748b}.note{margin-top:18px;padding:10px;background:#f2f5f9;border-left:3px solid #37b9c4;font-size:9px}
+        .narrative{padding:10px 12px;background:#f7f9fc;border:1px solid #e0e7ef;border-radius:7px}.narrative p{margin:0 0 7px}.narrative p:last-child{margin-bottom:0}
+        footer{margin-top:24px;padding-top:8px;border-top:1px solid #d8e0ea;color:#64748b;font-size:8px;display:flex;justify-content:space-between;gap:12px}
+        @page{size:A4 portrait;margin:13mm}@media print{body{padding:0}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}h2{break-after:avoid}table{page-break-inside:auto}}
+        @media(max-width:700px){body{padding:14px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}header{gap:10px;flex-direction:column}.meta{text-align:left}}
       </style></head><body>
       <header><div><div class="brand">Support_MS</div><div class="subtitle">Gestão de Suporte Informático</div></div>
       <div class="meta">Documento institucional<br>Emitido em ${escapeHtml(generatedAt.toLocaleString("pt-PT"))}<br>Período: ${escapeHtml(periodLabel)}</div></header>
@@ -248,8 +261,9 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
       <div class="metrics">${metricHtml}</div>
       ${breakdown("Distribuição por estado", byStatus)}
       ${breakdown("Distribuição por prioridade", byPriority)}
+      <section class="narrative"><h2>Enquadramento e leitura dos resultados</h2><p>${escapeHtml(narrative)}</p><p>O estado <strong>Resolvido</strong> significa que o técnico registou a intervenção e aguarda a validação do solicitante. O estado <strong>Encerrado</strong> indica que o solicitante confirmou a resolução.</p></section>
       ${breakdown("Distribuição por departamento", byDepartment)}
-      <section><h2>Ocorrências detalhadas</h2>${rows ? `<table><thead><tr><th>Código</th><th>Assunto</th><th>Categoria</th><th>Departamento</th><th>Estado</th><th>Prioridade</th><th>Data</th></tr></thead><tbody>${rows}</tbody></table>` : "<p class='muted'>Não existem ocorrências carregadas para os filtros seleccionados.</p>"}</section>
+      <section><h2>Relação das ocorrências</h2>${filtered.length ? `<table><thead><tr><th>Código</th><th>Assunto e categoria</th><th>Departamento</th><th>Situação e data</th></tr></thead><tbody>${rows}</tbody></table>` : "<p class='muted'>Não existem ocorrências carregadas para os filtros seleccionados.</p>"}</section>
       <div class="note">${escapeHtml(sourceNote)}</div>
       <footer><span>Support_MS · Relatório gerado automaticamente</span><span>Documento para consulta interna</span></footer>
       <script>window.addEventListener("load",function(){window.focus();window.print();});</script>
