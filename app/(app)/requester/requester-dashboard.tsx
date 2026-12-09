@@ -4,12 +4,13 @@ import Link from "next/link";
 import { ArrowRight, Building2, CheckCircle2, Clock, Plus, Ticket, Timer } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { StatsCards } from "@/components/dashboard/stats-cards";
+import { DashboardAnalytics } from "@/components/dashboard/dashboard-analytics";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useTickets } from "@/components/providers/ticket-provider";
 import { getDepartment, getFaculty } from "@/lib/mock/data";
 
 export function RequesterDashboard() {
-  const { user } = useAuth();
+  const { user, isApiMode } = useAuth();
   const { tickets } = useTickets();
   if (!user) return null;
 
@@ -48,6 +49,8 @@ export function RequesterDashboard() {
           { label: "Tempo médio de resposta", value: averageResponse, hint: "Com base nos tickets respondidos", icon: Timer, tone: "violet" },
         ]}
       />
+
+      <DashboardAnalytics tickets={mine} isDemo={!isApiMode} title="As minhas ocorrências" description="Acompanhe o histórico e o estado dos seus pedidos de assistência." />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.8fr)]">
         <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">

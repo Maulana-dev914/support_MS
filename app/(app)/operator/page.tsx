@@ -5,11 +5,12 @@ import { useMemo } from "react";
 import { ArrowRight, AlertTriangle, CheckCircle2, Clock, Ticket } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { StatsCards } from "@/components/dashboard/stats-cards";
+import { DashboardAnalytics } from "@/components/dashboard/dashboard-analytics";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useTickets } from "@/components/providers/ticket-provider";
 
 export default function OperatorDashboardPage() {
-  const { user } = useAuth();
+  const { user, isApiMode } = useAuth();
   const { tickets } = useTickets();
   const assigned = useMemo(
     () => tickets.filter((ticket) => ticket.assignedToUserId === user?.id),
@@ -46,6 +47,7 @@ export default function OperatorDashboardPage() {
         { label: "Críticos", value: urgent.length, hint: "Prioridade urgente", icon: AlertTriangle, tone: "amber" },
         { label: "Resolvidos hoje", value: resolvedToday, hint: "Trabalho concluído", icon: CheckCircle2, tone: "emerald" },
       ]} />
+      <DashboardAnalytics tickets={assigned} isDemo={!isApiMode} title="A minha actividade técnica" description="Distribuição das ocorrências atribuídas e evolução do trabalho." />
       <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
         <div className="flex items-center justify-between gap-3"><div><h3 className="font-semibold">Próximas intervenções</h3><p className="mt-1 text-sm text-muted-foreground">Ocorrências activas ordenadas por prioridade.</p></div><Link href="/operator/tickets" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline">Ver fila <ArrowRight className="size-4" /></Link></div>
         {recent.length === 0 ? (

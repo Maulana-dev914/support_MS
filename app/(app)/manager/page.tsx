@@ -54,7 +54,7 @@ export default function ManagerDashboardPage() {
         <StatsCards stats={[
           { label: "Por atribuir", value: unassigned, hint: "Aguardam distribuição", icon: ClipboardList, tone: "amber" },
           { label: "Em curso", value: inProgress, hint: "Em atendimento técnico", icon: UserCheck, tone: "blue" },
-          { label: "SLA em risco", value: slaAtRisk ?? (isApiMode ? "—" : 2), hint: isApiMode && slaAtRisk === null ? "Sem dados da API" : "Requerem atenção", icon: AlertTriangle, tone: "amber" },
+          { label: "SLA em risco", value: slaAtRisk ?? "—", hint: isApiMode ? "A aguardar dados da API" : "Disponível após configurar SLA real", icon: AlertTriangle, tone: "amber" },
           { label: "Equipa activa", value: teamCount ?? "—", hint: "Operadores disponíveis", icon: Users, tone: "emerald" },
         ]} />
         <DashboardAnalytics tickets={tickets} isDemo={!isApiMode} />
