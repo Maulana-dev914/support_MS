@@ -13,7 +13,7 @@ const statusItems: { key: TicketStatus; label: string; color: string; stroke: st
 ];
 
 function Metric({ label, value, note, icon: Icon, tone }: { label: string; value: number | string; note: string; icon: typeof TicketIcon; tone: string }) {
-  return <article className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 sm:p-5">
+  return <article className="min-w-0 rounded-2xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(22,42,60,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_10px_28px_rgba(22,42,60,0.08)] sm:p-5">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0"><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div>
       <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon className="size-[18px]" /></span>
@@ -54,19 +54,19 @@ export function AdminDashboardOverview({ tickets, isDemo, userCount, operatorCou
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-lg font-semibold tracking-tight">Painel de controlo</h2><p className="mt-1 text-sm text-muted-foreground">Resumo operacional do serviço de suporte informático.</p></div>
+      <div><h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Painel de controlo</h2><p className="mt-1 text-sm text-muted-foreground">Resumo operacional do serviço de suporte informático.</p></div>
       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-[11px] font-medium text-muted-foreground"><span className={`size-1.5 rounded-full ${isDemo ? "bg-amber-500" : "bg-emerald-500"}`} />{isDemo ? "Dados de demonstração" : "Dados da API"}</span>
     </div>
 
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
       <Metric label="Total de chamados" value={total} note="Ocorrências registadas" icon={TicketIcon} tone="bg-sky-500/10 text-sky-600 dark:text-sky-300" />
       <Metric label="Por atender" value={waiting} note="Abertos e pendentes" icon={Clock3} tone="bg-amber-500/10 text-amber-600 dark:text-amber-300" />
       <Metric label="Em atendimento" value={working} note="Com a equipa técnica" icon={Headset} tone="bg-violet-500/10 text-violet-600 dark:text-violet-300" />
       <Metric label="Resolvidos/encerrados" value={resolved} note="Concluídos" icon={CheckCircle2} tone="bg-emerald-500/10 text-emerald-600 dark:text-emerald-300" />
     </div>
 
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,1fr)]">
-      <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,1fr)]">
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <Panel title="Distribuição dos chamados" subtitle="Estado actual das ocorrências">
           {total === 0 ? <EmptyState /> : <div className="flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
             <div className="relative size-40 shrink-0">
