@@ -194,6 +194,69 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
     anchor.click();
     URL.revokeObjectURL(url);
   }
+  function exportReportPdf() {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      setNotice("O navegador bloqueou a janela do PDF. Permita janelas pop-up para este site e tente novamente.");
+      return;
+    }
+    const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[char] ?? char);
+    const generatedAt = new Date();
+    const periodLabel = period === "all" ? "Todo o período" : "Últimos " + period + " dias";
+    const rows = filtered.map((ticket) => `<tr>
+      <td>${escapeHtml(ticket.ticketNumber ?? ticket.id)}</td>
+      <td>${escapeHtml(ticket.title)}</td>
+      <td>${escapeHtml(ticket.category ?? "Não classificada")}</td>
+      <td>${escapeHtml(ticket.departmentName ?? getDepartment(ticket.departmentId)?.name ?? "—")}</td>
+      <td>${escapeHtml(statusLabels[ticket.status])}</td>
+      <td>${escapeHtml(priorityLabels[ticket.priority ?? "null"])}</td>
+      <td>${escapeHtml(dateLabel(ticket.createdAt))}</td>
+    </tr>`).join("");
+    const metrics = [
+      ["Ocorrências no período", reportUsesApi ? apiSummary?.totals.total ?? "—" : filtered.length],
+      ["Não resolvidos", reportUsesApi ? apiSummary?.totals.open ?? "—" : filtered.filter((ticket) => !["resolvido", "fechado"].includes(ticket.status)).length],
+      ["Resolvidos", reportUsesApi ? apiSummary?.totals.resolved ?? "—" : filtered.filter((ticket) => ticket.status === "resolvido").length],
+      ["Encerrados", reportUsesApi ? apiSummary?.totals.closed ?? "—" : filtered.filter((ticket) => ticket.status === "fechado").length],
+      ["SLA em risco", reportUsesApi ? apiSummary?.totals.slaAtRisk ?? "—" : "Não calculado na demonstração"],
+    ];
+    const metricHtml = metrics.map(([label, value]) => `<div class="metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
+    const breakdown = (heading: string, entries: { label: string; value: number }[]) => `
+      <section><h2>${escapeHtml(heading)}</h2>${entries.length ? `<table class="summary"><thead><tr><th>Grupo</th><th>Quantidade</th></tr></thead><tbody>${entries.map((entry) => `<tr><td>${escapeHtml(entry.label)}</td><td>${entry.value}</td></tr>`).join("")}</tbody></table>` : "<p class='muted'>Sem dados para apresentar.</p>"}</section>`;
+    const sourceNote = isApiMode
+      ? "Indicadores agregados obtidos da API. A tabela detalhada inclui apenas os tickets actualmente carregados no navegador."
+      : "Relatório gerado com dados locais de demonstração deste navegador. Não representa dados partilhados ou de produção.";
+    printWindow.document.open();
+    printWindow.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Support_MS — Relatório</title>
+      <style>
+        *{box-sizing:border-box}body{font:12px/1.45 Arial,Helvetica,sans-serif;color:#17263b;margin:0;padding:28px}
+        header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #243a58;padding-bottom:14px;margin-bottom:18px}
+        .brand{font-size:22px;font-weight:800;letter-spacing:.2px;color:#243a58}.subtitle{font-size:11px;color:#52647a;margin-top:3px}
+        h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:22px 0 8px;color:#243a58}
+        .meta{text-align:right;color:#52647a;font-size:10px}.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0}
+        .metric{border:1px solid #d8e0ea;border-radius:7px;padding:9px;min-height:58px}.metric span{display:block;font-size:10px;color:#52647a}.metric strong{display:block;font-size:17px;margin-top:5px}
+        table{width:100%;border-collapse:collapse;font-size:10px}th{background:#edf2f7;text-align:left;color:#243a58}th,td{border:1px solid #d8e0ea;padding:7px;vertical-align:top}
+        .summary{max-width:620px}.muted{color:#64748b}.note{margin-top:18px;padding:10px;background:#f2f5f9;border-left:3px solid #37b9c4;font-size:10px}
+        footer{margin-top:28px;padding-top:8px;border-top:1px solid #d8e0ea;color:#64748b;font-size:9px;display:flex;justify-content:space-between}
+        @page{size:A4 landscape;margin:12mm}@media print{body{padding:0}thead{display:table-header-group}tr{break-inside:avoid}section{break-inside:avoid}}
+        @media(max-width:700px){body{padding:14px}.metrics{grid-template-columns:repeat(2,1fr)}header{gap:10px;flex-direction:column}.meta{text-align:left}}
+      </style></head><body>
+      <header><div><div class="brand">Support_MS</div><div class="subtitle">Gestão de Suporte Informático</div></div>
+      <div class="meta">Documento institucional<br>Emitido em ${escapeHtml(generatedAt.toLocaleString("pt-PT"))}<br>Período: ${escapeHtml(periodLabel)}</div></header>
+      <h1>${escapeHtml(title[kind])}</h1><div class="subtitle">${escapeHtml(description[kind])}</div>
+      <div class="metrics">${metricHtml}</div>
+      ${breakdown("Distribuição por estado", byStatus)}
+      ${breakdown("Distribuição por prioridade", byPriority)}
+      ${breakdown("Distribuição por departamento", byDepartment)}
+      <section><h2>Ocorrências detalhadas</h2>${rows ? `<table><thead><tr><th>Código</th><th>Assunto</th><th>Categoria</th><th>Departamento</th><th>Estado</th><th>Prioridade</th><th>Data</th></tr></thead><tbody>${rows}</tbody></table>` : "<p class='muted'>Não existem ocorrências carregadas para os filtros seleccionados.</p>"}</section>
+      <div class="note">${escapeHtml(sourceNote)}</div>
+      <footer><span>Support_MS · Relatório gerado automaticamente</span><span>Documento para consulta interna</span></footer>
+      <script>window.addEventListener("load",function(){window.focus();window.print();});</script>
+      </body></html>`);
+    printWindow.document.close();
+  }
+
   async function confirmResolution(ticket: Ticket) {
     try {
       await confirmResolutionApi(ticket.id);
@@ -220,7 +283,7 @@ export function InsightsPage({ kind }: { kind: PageKind }) {
     <div><p className="text-sm text-muted-foreground">Support_MS / {title[kind]}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">{title[kind]}</h1><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description[kind]}</p></div>
     {notice && <div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{notice}</div>}
     {(kind==="analytics"||kind==="reports"||kind==="department"||kind==="priority") && <>
-      <div className="flex flex-wrap items-center gap-2"><label className="text-sm text-muted-foreground" htmlFor="report-period">Período</label><select id="report-period" value={period} onChange={e=>setPeriod(e.target.value)} className="h-9 rounded-lg border bg-background px-3 text-sm"><option value="all">Todo o período</option><option value="90">Últimos 90 dias</option><option value="30">Últimos 30 dias</option></select><label className="ml-2 text-sm text-muted-foreground" htmlFor="report-category">Categoria</label><select id="report-category" value={category} onChange={e=>setCategory(e.target.value)} className="h-9 rounded-lg border bg-background px-3 text-sm"><option value="all">Todas</option>{[...new Set([...(tickets.map(t=>t.category).filter(Boolean) as string[]), ...(apiSummary?.byCategory.map(item=>item.category) ?? [])])].map(c=><option key={c}>{c}</option>)}</select>{!isApiMode&&<span className="text-xs text-muted-foreground">Demonstração: dados locais do navegador.</span>}<button onClick={exportReport} className="ml-auto h-9 rounded-lg border px-3 text-sm font-medium hover:bg-muted">{isApiMode ? "Exportar CSV (lista carregada)" : "Exportar CSV"}</button></div>
+      <div className="flex flex-wrap items-center gap-2"><label className="text-sm text-muted-foreground" htmlFor="report-period">Período</label><select id="report-period" value={period} onChange={e=>setPeriod(e.target.value)} className="h-9 rounded-lg border bg-background px-3 text-sm"><option value="all">Todo o período</option><option value="90">Últimos 90 dias</option><option value="30">Últimos 30 dias</option></select><label className="ml-2 text-sm text-muted-foreground" htmlFor="report-category">Categoria</label><select id="report-category" value={category} onChange={e=>setCategory(e.target.value)} className="h-9 rounded-lg border bg-background px-3 text-sm"><option value="all">Todas</option>{[...new Set([...(tickets.map(t=>t.category).filter(Boolean) as string[]), ...(apiSummary?.byCategory.map(item=>item.category) ?? [])])].map(c=><option key={c}>{c}</option>)}</select>{!isApiMode&&<span className="text-xs text-muted-foreground">Demonstração: dados locais do navegador.</span>}<div className="ml-auto flex flex-wrap gap-2"><button onClick={exportReportPdf} className="h-9 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90">Exportar PDF</button><button onClick={exportReport} className="h-9 rounded-lg border px-3 text-sm font-medium hover:bg-muted">{isApiMode ? "Exportar CSV (lista carregada)" : "Exportar CSV"}</button></div></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><Metric label="Ocorrências no período" value={reportUsesApi ? (apiSummary?.totals.total ?? "…") : filtered.length}/><Metric label="Não resolvidos" value={reportUsesApi ? (apiSummary?.totals.open ?? "…") : filtered.filter(t=>t.status==="aberto"||t.status==="pendente"||t.status==="em_progresso").length}/><Metric label="Em resolução" value={reportUsesApi ? (apiSummary?.byStatus.find(item=>item.status==="em_progresso")?.count ?? (apiSummary ? 0 : "…")) : filtered.filter(t=>t.status==="em_progresso").length}/><Metric label="SLA em risco" value={reportUsesApi ? (apiSummary?.totals.slaAtRisk ?? "…") : "—"}/><Metric label="Tempo médio até resolução" value={avgResolution==="—"?"—":avgResolution+" h"} hint={isApiMode ? "Estimativa dos tickets carregados nesta lista." : "Calculado apenas para tickets com data de resolução."}/></div>
       {(kind==="analytics"||kind==="reports"||kind==="department") && <div className="grid gap-5 lg:grid-cols-2"><Section title="Ocorrências por departamento"><BarList entries={byDepartment}/></Section><Section title="Ocorrências por categoria"><BarList entries={byCategory}/></Section></div>}
       {(kind==="analytics"||kind==="reports"||kind==="priority") && <div className="grid gap-5 lg:grid-cols-2"><Section title="Distribuição por prioridade"><BarList entries={byPriority}/></Section><Section title="Estado das ocorrências"><BarList entries={byStatus}/></Section></div>}
