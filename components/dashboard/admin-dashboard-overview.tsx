@@ -22,7 +22,7 @@ function Metric({ label, value, note, icon: Icon, tone }: { label: string; value
 }
 
 function Panel({ title, subtitle, children, className = "" }: { title: string; subtitle: string; children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5 ${className}`}>
+  return <section className={`dashboard-panel min-w-0 rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5 ${className}`}>
     <div className="mb-4"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">{subtitle}</p></div>
     {children}
   </section>;
@@ -58,7 +58,7 @@ export function AdminDashboardOverview({ tickets, isDemo, userCount, operatorCou
       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-[11px] font-medium text-muted-foreground"><span className={`size-1.5 rounded-full ${isDemo ? "bg-amber-500" : "bg-emerald-500"}`} />{isDemo ? "Dados de demonstração" : "Dados da API"}</span>
     </div>
 
-    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+    <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 2xl:grid-cols-4">
       <Metric label="Total de chamados" value={total} note="Ocorrências registadas" icon={TicketIcon} tone="bg-sky-500/10 text-sky-600 dark:text-sky-300" />
       <Metric label="Por atender" value={waiting} note="Abertos e pendentes" icon={Clock3} tone="bg-amber-500/10 text-amber-600 dark:text-amber-300" />
       <Metric label="Em atendimento" value={working} note="Com a equipa técnica" icon={Headset} tone="bg-violet-500/10 text-violet-600 dark:text-violet-300" />
@@ -69,7 +69,7 @@ export function AdminDashboardOverview({ tickets, isDemo, userCount, operatorCou
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <Panel title="Distribuição dos chamados" subtitle="Estado actual das ocorrências">
           {total === 0 ? <EmptyState /> : <div className="flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
-            <div className="relative size-40 shrink-0">
+            <div className="relative size-36 shrink-0 sm:size-40">
               <svg viewBox="0 0 100 100" className="size-full -rotate-90" role="img" aria-label="Gráfico circular de chamados por estado">
                 <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" opacity=".08" strokeWidth="12" />
                 {totals.map((item) => { const length = total ? (item.count / total) * circumference : 0; const current = offset; offset += length; return <circle key={item.key} cx="50" cy="50" r="42" fill="none" stroke={item.stroke} strokeWidth="12" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-current} />; })}
@@ -80,7 +80,7 @@ export function AdminDashboardOverview({ tickets, isDemo, userCount, operatorCou
           </div>}
         </Panel>
         <Panel title="Estrutura organizacional" subtitle="Dimensão da organização e da equipa">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <div className="rounded-xl bg-muted/60 p-3"><Users className="size-4 text-primary" /><p className="mt-3 text-2xl font-semibold tabular-nums">{userCount}</p><p className="mt-1 text-xs text-muted-foreground">Utilizadores</p></div>
             <div className="rounded-xl bg-muted/60 p-3"><Headset className="size-4 text-primary" /><p className="mt-3 text-2xl font-semibold tabular-nums">{operatorCount}</p><p className="mt-1 text-xs text-muted-foreground">Operadores activos</p></div>
             <div className="col-span-2 flex items-center justify-between rounded-xl border border-border/70 p-3"><span className="flex items-center gap-2 text-xs text-muted-foreground"><Building2 className="size-4" />Unidades organizacionais</span><strong className="text-lg tabular-nums">{unitCount}</strong></div>
@@ -95,7 +95,7 @@ export function AdminDashboardOverview({ tickets, isDemo, userCount, operatorCou
     <Panel title="Evolução de chamados" subtitle="Quantidade de ocorrências registadas nos últimos seis meses">
       {total === 0 ? <EmptyState /> : <div className="mt-2">
         <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground"><Activity className="size-4 text-primary" />Tendência mensal de registos</div>
-        <div className="grid grid-cols-6 items-end gap-2 sm:gap-4">{monthly.map((item) => <div key={item.label} className="flex min-w-0 flex-col items-center gap-2"><span className="text-xs font-semibold tabular-nums">{item.count}</span><div className="flex h-28 w-full items-end overflow-hidden rounded-t-lg bg-muted/60"><div className="w-full rounded-t-lg bg-primary/75 transition-[height] duration-500" style={{ height: `${Math.max(item.count ? 8 : 2, (item.count / maxMonth) * 100)}%` }} /></div><span className="text-[10px] capitalize text-muted-foreground">{item.label}</span></div>)}</div>
+        <div className="grid grid-cols-3 items-end gap-3 sm:grid-cols-6 sm:gap-4">{monthly.map((item) => <div key={item.label} className="flex min-w-0 flex-col items-center gap-2"><span className="text-xs font-semibold tabular-nums">{item.count}</span><div className="flex h-28 w-full items-end overflow-hidden rounded-t-lg bg-muted/60"><div className="w-full rounded-t-lg bg-primary/75 transition-[height] duration-500" style={{ height: `${Math.max(item.count ? 8 : 2, (item.count / maxMonth) * 100)}%` }} /></div><span className="text-[10px] capitalize text-muted-foreground">{item.label}</span></div>)}</div>
       </div>}
     </Panel>
   </div>;
