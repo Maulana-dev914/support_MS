@@ -1,20 +1,32 @@
 {
   "name": "Support_MS — Gestão de Suporte Informático",
   "short_name": "Support_MS",
-  "start_url": "./login/",
+  "id": "/support_MS/",
+  "start_url": "/support_MS/login/",
+  "scope": "/support_MS/",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "background_color": "#f5f7fb",
   "theme_color": "#243a58",
-  "orientation": "portrait-primary",
-  "scope": "./",
+  "orientation": "portrait",
   "lang": "pt",
   "description": "Plataforma de gestão de ocorrências, assistência técnica e serviços de TI.",
+  "prefer_related_applications": false,
   "icons": [
     {
-      "src": "./support-ms-mark.svg",
+      "src": "/support_MS/support-ms-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/support_MS/support-ms-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }

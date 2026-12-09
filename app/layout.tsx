@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Support_MS",
   },
   icons: {
-    icon: [{ url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/support-ms-mark.svg`, sizes: "any", type: "image/svg+xml" }],
+    icon: [{ url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/support-ms-icon.svg`, sizes: "any", type: "image/svg+xml" }],
     
   },
 };

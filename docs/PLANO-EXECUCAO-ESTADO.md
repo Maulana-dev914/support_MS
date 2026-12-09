@@ -26,7 +26,7 @@
 | Detalhes de ticket e comentários | Implementação inicial em localStorage |
 | Histórico de actividades | Implementação inicial em localStorage |
 | Confirmação e reabertura | Implementação inicial em localStorage |
-| Relatórios CSV | Implementados sobre dados locais |
+| Relatórios CSV e PDF | Exportação CSV e PDF (via impressão do navegador) na demonstração; API agrega indicadores, tabela detalhada limitada aos tickets carregados no frontend |
 | Base de conhecimento | Conteúdo inicial; gestão editorial pendente |
 | SLA | Regras indicativas locais; calendário real pendente |
 | Utilizadores e estrutura institucional | Gestão demonstrativa local |
@@ -54,6 +54,7 @@
 - [x] Criar resumos operacionais mais claros para solicitante, gestor e técnico.
 - [x] Criar página inicial institucional e encaminhamento por perfil.
 - [x] Adicionar gráficos de evolução, estado, prioridade e departamento aos dashboards; incluir filtro temporal e distinção entre dados de demonstração e API.
+- [x] Adicionar exportação PDF e CSV aos relatórios e disponibilizar as páginas de relatórios a gestores e administradores.
 - [ ] Completar sincronização da estrutura institucional.
 - [ ] Implementar anexos e validação visual.
 - [ ] Completar gestão de artigos da base de conhecimento.
@@ -90,7 +91,7 @@
 - [x] API CRUD/publicação de artigos; [ ] concluir gestão editorial no frontend.
 - [ ] Relatórios por sector, equipamento e técnico.
 - [ ] Comparação de períodos e tendências.
-- [ ] Exportação PDF e Excel.
+- [x] Exportação PDF na demonstração (impressão/Guardar como PDF); [ ] exportação Excel e PDF gerado no servidor.
 - [ ] Indicadores calculados a partir do PostgreSQL.
 
 ## Fase 5 — Produção

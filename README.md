@@ -24,7 +24,7 @@ Centralizar o registo, classificação, atribuição, acompanhamento e análise 
 - Detalhes, comentários e histórico local de actividades.
 - Confirmação de resolução pelo solicitante e reabertura.
 - Políticas SLA indicativas.
-- Relatórios e exportação CSV.
+- Relatórios com exportação CSV e PDF (PDF gerado através da função de impressão do navegador, com opção Guardar como PDF).
 - Equipamentos declarados a partir dos tickets; não constitui inventário patrimonial.
 
 ## Estado técnico e limitações
@@ -87,3 +87,8 @@ O frontend suporta dois modos separados:
 Para GitHub Pages, configure a variável de repositório `SUPPORT_MS_API_URL` em Settings → Secrets and variables → Actions → Variables. É uma URL pública, não um segredo. O workflow de publicação injeta-a durante a compilação. Não a configure enquanto a API ainda não estiver alojada e acessível por HTTPS.
 
 Os access e refresh tokens são mantidos apenas em memória no browser, nunca em localStorage. Por isso, ao actualizar a página, o utilizador terá de iniciar sessão novamente. O fluxo de recuperação por e-mail está integrado no frontend e usa endpoints de pedido e confirmação com token de uso único; a entrega depende da configuração de um fornecedor de envio e de um remetente verificado. MFA ainda não está implementada.
+
+
+## Instalação em Android
+
+A demonstração é uma aplicação web instalável (PWA), não um APK Android. Abra https://maulana-dev914.github.io/support_MS/ no Chrome actualizado, escolha **Instalar aplicação** ou **Adicionar ao ecrã inicial** e abra o ícone criado. Se já tiver instalado uma versão anterior, remova o atalho antigo, limpe os dados/cache do site no Chrome e instale novamente. Em Android 8.1, mantenha o Chrome e o Android System WebView actualizados; navegadores muito antigos podem não suportar todas as funcionalidades visuais da versão actual. Não instale APKs de origem desconhecida.

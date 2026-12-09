@@ -98,7 +98,7 @@ Cada alteração relevante deve registar o utilizador responsável, data/hora e 
 
 ## 8. Relatórios e indicadores
 
-Os relatórios devem permitir filtros por intervalo de datas, categoria, subcategoria, departamento, sector, tipo de equipamento, prioridade, estado e técnico responsável.
+Os relatórios devem permitir filtros por intervalo de datas, categoria, subcategoria, departamento, sector, tipo de equipamento, prioridade, estado e técnico responsável. Devem poder ser consultados por gestores e administradores e exportados, no mínimo, em PDF e CSV.
 
 Indicadores essenciais:
 - Total de ocorrências abertas, resolvidas, pendentes e encerradas.

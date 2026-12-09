@@ -48,6 +48,39 @@
 }
 
 :root {
+  /* Fallbacks for older Android WebView/Chrome versions without OKLCH support. */
+  --background: #f5f7fb;
+  --foreground: #24344d;
+  --card: #ffffff;
+  --card-foreground: #24344d;
+  --popover: #ffffff;
+  --popover-foreground: #24344d;
+  --primary: #287f9b;
+  --primary-foreground: #ffffff;
+  --secondary: #eaf1f5;
+  --secondary-foreground: #293c55;
+  --muted: #edf1f6;
+  --muted-foreground: #64748b;
+  --accent: #e7f4f5;
+  --accent-foreground: #24485a;
+  --destructive: #dc4444;
+  --border: #dce3ec;
+  --input: #dce3ec;
+  --ring: #4a9cb3;
+  --chart-1: #3289a5;
+  --chart-2: #39a889;
+  --chart-3: #d7a33c;
+  --chart-4: #8c75c9;
+  --chart-5: #d66b55;
+  --sidebar: #172b45;
+  --sidebar-foreground: #f3f7fb;
+  --sidebar-primary: #8de4d1;
+  --sidebar-primary-foreground: #172b45;
+  --sidebar-accent: #263d5a;
+  --sidebar-accent-foreground: #f3f7fb;
+  --sidebar-border: #30445d;
+  --sidebar-ring: #8de4d1;
+
   color-scheme: light;
   --background: oklch(0.975 0.008 245);
   --foreground: oklch(0.23 0.035 255);
@@ -84,6 +117,39 @@
 }
 
 .dark {
+  /* sRGB fallback for Android browsers that do not parse OKLCH. */
+  --background: #171f32;
+  --foreground: #edf3fa;
+  --card: #202b40;
+  --card-foreground: #edf3fa;
+  --popover: #202b40;
+  --popover-foreground: #edf3fa;
+  --primary: #75d9c7;
+  --primary-foreground: #142337;
+  --secondary: #2c3950;
+  --secondary-foreground: #e6edf5;
+  --muted: #27344a;
+  --muted-foreground: #a8b5c7;
+  --accent: #294453;
+  --accent-foreground: #edf3fa;
+  --destructive: #f07171;
+  --border: #3a4960;
+  --input: #3a4960;
+  --ring: #75d9c7;
+  --chart-1: #75d9c7;
+  --chart-2: #73c99d;
+  --chart-3: #e3bd68;
+  --chart-4: #a58ce0;
+  --chart-5: #e28b72;
+  --sidebar: #121b2c;
+  --sidebar-foreground: #e6edf5;
+  --sidebar-primary: #75d9c7;
+  --sidebar-primary-foreground: #142337;
+  --sidebar-accent: #29364b;
+  --sidebar-accent-foreground: #edf3fa;
+  --sidebar-border: #35445b;
+  --sidebar-ring: #75d9c7;
+
   color-scheme: dark;
   --background: oklch(0.17 0.025 252);
   --foreground: oklch(0.94 0.015 235);

@@ -119,6 +119,16 @@ const adminNav: NavGroup[] = [
       { title: "Departamentos", href: "/admin/departments", icon: FolderTree },
       { title: "Permissões", href: "/admin/permissions", icon: Shield },
       { title: "Analytics", href: "/admin/analytics", icon: BarChart3 },
+      {
+        title: "Relatórios",
+        href: "/admin/reports",
+        icon: FileText,
+        items: [
+          { title: "Relatório geral", href: "/admin/reports" },
+          { title: "Por departamento", href: "/admin/reports/department" },
+          { title: "Por prioridade", href: "/admin/reports/priority" },
+        ],
+      },
       { title: "Configurações", href: "/admin/settings", icon: Settings },
     ],
   },
