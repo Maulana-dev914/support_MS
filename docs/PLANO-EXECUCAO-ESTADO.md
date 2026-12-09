@@ -52,6 +52,8 @@
 - [x] Melhorar lista de chamados, acesso ao detalhe e estados de carregamento/erro/vazio.
 - [x] Melhorar formulário de abertura e confirmação de sucesso com acesso directo ao acompanhamento.
 - [x] Criar resumos operacionais mais claros para solicitante, gestor e técnico.
+- [x] Criar página inicial institucional e encaminhamento por perfil.
+- [x] Adicionar gráficos de evolução, estado, prioridade e departamento aos dashboards; incluir filtro temporal e distinção entre dados de demonstração e API.
 - [ ] Completar sincronização da estrutura institucional.
 - [ ] Implementar anexos e validação visual.
 - [ ] Completar gestão de artigos da base de conhecimento.
