@@ -151,9 +151,13 @@ export function UsersManagement() {
     if (isApiMode) {
       try {
         const sectorId = sectors.find((item) => item.departmentId === draft.departmentId && item.name.toLowerCase() === draft.sectorName.trim().toLowerCase())?.id;
+        if (draft.sectorName.trim() && !sectorId) {
+          setError("Seleccione um sector existente no departamento escolhido.");
+          return;
+        }
         const payload = {
-          name: draft.name.trim(), role: draft.role, departmentId: draft.departmentId || undefined,
-          sectorId, phone: draft.phone.trim() || undefined, jobTitle: draft.jobTitle.trim() || undefined,
+          name: draft.name.trim(), role: draft.role, departmentId: draft.departmentId || null,
+          sectorId: sectorId ?? null, phone: draft.phone.trim() || undefined, jobTitle: draft.jobTitle.trim() || undefined,
         };
         if (editing) {
           await apiRequest("/api/v1/users/" + editing.id, { method: "PATCH", body: JSON.stringify(payload) });
@@ -263,7 +267,7 @@ export function UsersManagement() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">A apresentar {visibleUsers.length} de {users.length} contas.</p>
+          <p className="mt-3 text-xs text-muted-foreground">A apresentar {visibleUsers.length} de {sourceUsers.length} contas carregadas.</p>
         </CardContent>
       </Card>
 
@@ -281,7 +285,7 @@ export function UsersManagement() {
               <label className="space-y-1 text-sm"><span className="font-medium">Perfil *</span><select value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value as UserRole })} className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="requester">Solicitante</option><option value="operator">Operador Técnico</option><option value="manager">Gestor do Sistema</option><option value="admin">Administrador</option></select></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Função / cargo</span><Input value={draft.jobTitle} onChange={(event) => setDraft({ ...draft, jobTitle: event.target.value })} placeholder="Ex.: Técnico de redes" /></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Faculdade / unidade orgânica</span><select value={draft.facultyId} onChange={(event) => setDraft({ ...draft, facultyId: event.target.value, departmentId: "" })} className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="">Seleccionar unidade</option>{faculties.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-              <label className="space-y-1 text-sm"><span className="font-medium">Departamento</span><select value={draft.departmentId} onChange={(event) => setDraft({ ...draft, departmentId: event.target.value })} className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="">Seleccionar departamento</option>{availableDepartments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label className="space-y-1 text-sm"><span className="font-medium">Departamento</span><select value={draft.departmentId} onChange={(event) => setDraft({ ...draft, departmentId: event.target.value, sectorName: "" })} className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="">Seleccionar departamento</option>{availableDepartments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Sector</span><Input list="support-ms-user-sectors" value={draft.sectorName} onChange={(event) => setDraft({ ...draft, sectorName: event.target.value })} placeholder="Sector / serviço" /><datalist id="support-ms-user-sectors">{sectors.filter((item) => item.departmentId === draft.departmentId).map((item) => <option key={item.id} value={item.name} />)}</datalist></label>
               <label className="space-y-1 text-sm"><span className="font-medium">Telefone</span><Input value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} placeholder="+258 ..." /></label>
               {!editing && <label className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Palavra-passe inicial *</span><Input required minLength={isApiMode ? 12 : 6} type="password" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} placeholder={isApiMode ? "Mínimo de 12 caracteres" : "Mínimo de 6 caracteres"} /></label>}
