@@ -20,7 +20,7 @@ const priorityMeta = [
 ] as const;
 
 function Panel({ title, subtitle, icon, children }: { title: string; subtitle: string; icon: React.ReactNode; children: React.ReactNode }) {
-  return <section className="dashboard-panel min-w-0 rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+  return <section className="dashboard-panel min-w-0 rounded-2xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(22,42,60,0.035)] sm:p-5">
     <div className="flex items-start gap-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{icon}</span><div><h3 className="text-sm font-semibold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">{subtitle}</p></div></div>
     {children}
   </section>;
@@ -64,7 +64,7 @@ export function DashboardAnalytics({ tickets, isDemo, title = "Indicadores opera
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h3 className="text-base font-semibold tracking-tight">{title}</h3><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
+      <div className="min-w-0"><h3 className="text-base font-semibold tracking-tight sm:text-lg">{title}</h3><p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{description}</p></div>
       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-[11px] font-medium text-muted-foreground"><span className={`size-1.5 rounded-full ${isDemo ? "bg-amber-500" : "bg-emerald-500"}`} />{isDemo ? "Dados de demonstração" : "Dados da API"}</span>
     </div>
     <div className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,1fr)]">
@@ -77,11 +77,11 @@ export function DashboardAnalytics({ tickets, isDemo, title = "Indicadores opera
             </select>
           </label>
         </div>
-        {periodTotal === 0 ? <EmptyChart /> : <svg viewBox="0 0 360 126" role="img" aria-label={`Gráfico de evolução mensal de tickets nos últimos ${period} meses`} className="mt-3 h-36 w-full overflow-visible sm:h-44">
+        {periodTotal === 0 ? <EmptyChart /> : <svg viewBox="0 0 360 126" role="img" aria-label={`Gráfico de evolução mensal de tickets nos últimos ${period} meses`} className="mt-3 h-36 w-full overflow-visible sm:mt-4 sm:h-48">\n          <title>Evolução mensal de ocorrências</title>\n          <desc>{monthly.map((item) => `${item.label}: ${item.total}`).join("; ")}</desc>
           {[26, 65, 104].map((y) => <line key={y} x1="12" x2="348" y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5" />)}
           <polygon points={`18,104 ${points} 342,104`} fill="currentColor" opacity=".07" />
           <polyline points={points} fill="none" stroke="var(--primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          {monthly.map((item, index) => { const x = 18 + index * (324 / Math.max(1, period - 1)); const y = 104 - (item.total / maxMonthly) * 78; return <g key={item.key}><circle cx={x} cy={y} r="4" fill="var(--primary)" stroke="var(--card)" strokeWidth="2" /><text x={x} y="122" textAnchor="middle" fill="currentColor" opacity=".6" fontSize={period === 12 ? "8" : "9"}>{item.label}</text></g>; })}
+          {monthly.map((item, index) => { const x = 18 + index * (324 / Math.max(1, period - 1)); const y = 104 - (item.total / maxMonthly) * 78; const showLabel = period !== 12 || index % 2 === 0 || index === period - 1; return <g key={item.key}><title>{`${item.label}: ${item.total} ocorrências`}</title><circle cx={x} cy={y} r="4" fill="var(--primary)" stroke="var(--card)" strokeWidth="2" /><circle cx={x} cy={y} r="9" fill="transparent" /><text x={x} y="122" textAnchor="middle" fill="currentColor" opacity=".65" fontSize={period === 12 ? "8" : "9"}>{showLabel ? item.label : ""}</text></g>; })}
         </svg>}
       </Panel>
       <Panel title="Distribuição por estado" subtitle="Onde estão as solicitações" icon={<CircleDot className="size-4" />}>
