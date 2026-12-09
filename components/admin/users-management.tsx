@@ -203,7 +203,7 @@ export function UsersManagement() {
   }
 
   return (
-    <div className="w-full min-w-0 space-y-5 pb-8">
+    <div className="w-full min-w-0 space-y-4 pb-8 sm:space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2 text-sm text-muted-foreground"><Shield className="size-4" /> Administração</div>
@@ -213,7 +213,7 @@ export function UsersManagement() {
         <Button onClick={openCreate}><Plus className="mr-2 size-4" />Adicionar utilizador</Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
         {[
           { label: "Total de contas", value: counts.total, icon: Users },
           { label: "Contas activas", value: counts.active, icon: CheckCircle2 },
@@ -247,9 +247,9 @@ export function UsersManagement() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className="max-w-full overflow-x-auto rounded-xl border border-border/70 [-webkit-overflow-scrolling:touch]">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead><tr className="border-b text-xs text-muted-foreground"><th className="px-3 py-3 font-medium">Utilizador</th><th className="px-3 py-3 font-medium">Perfil</th><th className="px-3 py-3 font-medium">Departamento / sector</th><th className="px-3 py-3 font-medium">Estado</th><th className="px-3 py-3 text-right font-medium">Acções</th></tr></thead>
+              <thead className="bg-muted/60"><tr className="border-b text-xs text-muted-foreground"><th className="px-3 py-3 font-medium">Utilizador</th><th className="px-3 py-3 font-medium">Perfil</th><th className="px-3 py-3 font-medium">Departamento / sector</th><th className="px-3 py-3 font-medium">Estado</th><th className="px-3 py-3 text-right font-medium">Acções</th></tr></thead>
               <tbody>
                 {visibleUsers.map((item) => {
                   const status = (item.accountStatus ?? "active") as AccountStatus;
@@ -276,7 +276,7 @@ export function UsersManagement() {
       </div>
 
       {showForm && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowForm(false); }}>
-        <div role="dialog" aria-modal="true" aria-labelledby="user-form-title" className="my-6 w-full max-w-2xl rounded-xl border bg-background shadow-xl">
+        <div role="dialog" aria-modal="true" aria-labelledby="user-form-title" className="my-3 max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border/80 bg-background shadow-2xl sm:my-6 sm:max-h-[calc(100dvh-3rem)]">
           <div className="flex items-start justify-between border-b p-5"><div><h2 id="user-form-title" className="text-lg font-semibold">{editing ? "Editar utilizador" : "Adicionar utilizador"}</h2><p className="mt-1 text-sm text-muted-foreground">Preencha os dados da conta e atribua o perfil adequado.</p></div><Button variant="ghost" size="icon" onClick={() => setShowForm(false)} aria-label="Fechar"><X className="size-4" /></Button></div>
           <form onSubmit={(event) => void save(event)} className="space-y-4 p-5">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -292,7 +292,7 @@ export function UsersManagement() {
               {editing && <label className="space-y-1 text-sm sm:col-span-2"><span className="font-medium">Nova palavra-passe (opcional)</span><Input minLength={6} type="password" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} placeholder={isApiMode ? "A alteração de palavra-passe será feita pelo fluxo de recuperação." : "Deixe vazio para manter a actual"} /></label>}
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
-            <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancelar</Button><Button type="submit">{editing ? "Guardar alterações" : "Criar utilizador"}</Button></div>
+            <div className="sticky bottom-0 flex flex-col-reverse justify-end gap-2 border-t bg-background/95 pt-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:flex-row"><Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancelar</Button><Button type="submit">{editing ? "Guardar alterações" : "Criar utilizador"}</Button></div>
           </form>
         </div>
       </div>}
