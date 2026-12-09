@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users, Building2, Ticket, Wrench } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
-import { StatsCards } from "@/components/dashboard/stats-cards";
-import { DashboardAnalytics } from "@/components/dashboard/dashboard-analytics";
+import { AdminDashboardOverview } from "@/components/dashboard/admin-dashboard-overview";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useTickets } from "@/components/providers/ticket-provider";
 import { faculties } from "@/lib/mock/data";
@@ -42,17 +40,17 @@ export default function AdminDashboardPage() {
     <PageShell>
       <section className="dashboard-enter rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Administração da plataforma</p>
-        <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Visão geral do sistema</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Acompanhe a utilização do Support_MS, a estrutura organizacional e a actividade do serviço de TI.</p>
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Bem-vindo ao Support_MS</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Acompanhe os chamados, a actividade dos departamentos e o desempenho da equipa de suporte num só lugar.</p>
       </section>
-      <div className="dashboard-enter dashboard-enter-delay space-y-5">
-        <StatsCards stats={[
-          { label: "Utilizadores", value: userCount, hint: isApiMode ? "Contas devolvidas pela API" : "Contas da demonstração", icon: Users, tone: "blue" },
-          { label: "Unidades", value: unitCount, hint: isApiMode ? "Unidades com utilizadores associados" : "Unidades de demonstração", icon: Building2, tone: "violet" },
-          { label: "Chamados", value: tickets.length, hint: "Ocorrências carregadas", icon: Ticket, tone: "amber" },
-          { label: "Operadores activos", value: operatorCount, hint: "Contas técnicas activas", icon: Wrench, tone: "emerald" },
-        ]} />
-        <DashboardAnalytics tickets={tickets} isDemo={!isApiMode} />
+      <div className="dashboard-enter dashboard-enter-delay">
+        <AdminDashboardOverview
+          tickets={tickets}
+          isDemo={!isApiMode}
+          userCount={userCount}
+          operatorCount={operatorCount}
+          unitCount={unitCount}
+        />
       </div>
     </PageShell>
   );
