@@ -215,6 +215,9 @@ export class TicketsService {
     const ticket = await this.ensureAccess(user, id);
     if (ticket.status === TicketStatus.fechado) throw new BadRequestException("Ticket encerrado; o solicitante deve reabri-lo.");
     if (dto.status === TicketStatus.fechado) throw new BadRequestException("Apenas o solicitante pode confirmar o encerramento.");
+    if (dto.status === TicketStatus.resolvido && (user.role !== UserRole.operator || ticket.assignedOperatorId !== user.id)) {
+      throw new ForbiddenException("Apenas o técnico atribuído pode marcar a ocorrência como resolvida.");
+    }
     const allowedFrom: Record<TicketStatus, TicketStatus[]> = {
       [TicketStatus.aberto]: [],
       [TicketStatus.pendente]: [TicketStatus.aberto, TicketStatus.em_progresso, TicketStatus.pendente],
