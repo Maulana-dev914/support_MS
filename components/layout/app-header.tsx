@@ -34,21 +34,21 @@ export function AppHeader() {
   const title = user ? getPageTitle(pathname, user.role) : "Support_MS";
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border/80 bg-background/85 px-3 backdrop-blur-xl sm:px-5">
-      <SidebarTrigger className="-ml-1 size-9 rounded-xl">
+    <header className="sticky top-0 z-30 flex h-[4.25rem] shrink-0 items-center gap-3 border-b border-border/70 bg-card/90 px-3 shadow-[0_1px_12px_rgba(25,48,65,0.035)] backdrop-blur-xl sm:px-5 lg:px-7">
+      <SidebarTrigger className="-ml-1 size-9 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground">
         <Menu className="size-5 lg:hidden" />
       </SidebarTrigger>
       <Separator orientation="vertical" className="mr-1 h-6" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-primary/80">
           Support_MS
         </p>
-        <h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">
+        <h1 className="truncate text-[15px] font-semibold tracking-tight text-foreground sm:text-lg">
           {title}
         </h1>
       </div>
       <ThemeToggle />
-      <Button variant="ghost" size="sm" onClick={logout} className="h-9 gap-2 rounded-xl px-2.5 sm:px-3">
+      <Button variant="ghost" size="sm" onClick={logout} className="h-9 gap-2 rounded-xl px-2.5 text-muted-foreground hover:text-foreground sm:px-3">
         <LogOut className="size-4" />
         <span className="hidden sm:inline">Terminar sessão</span>
         <span className="sr-only sm:hidden">Sair</span>

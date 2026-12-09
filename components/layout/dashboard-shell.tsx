@@ -8,13 +8,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     <AuthGuard>
       <SidebarProvider>
         <AppSidebar />
-        <SidebarInset className="min-w-0 overflow-x-hidden">
+        <SidebarInset className="min-w-0 overflow-x-clip bg-background">
           <AppHeader />
-          <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-x-hidden p-3 sm:p-5 lg:p-7">
-            <div className="mx-auto w-full min-w-0 max-w-[1600px]">
+          <main className="flex min-w-0 flex-1 flex-col px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7 xl:px-8">
+            <div className="mx-auto w-full min-w-0 max-w-[1680px]">
               {children}
             </div>
-          </div>
+          </main>
         </SidebarInset>
       </SidebarProvider>
     </AuthGuard>
