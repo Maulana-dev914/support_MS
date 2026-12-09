@@ -20,7 +20,7 @@ const priorityMeta = [
 ] as const;
 
 function Panel({ title, subtitle, icon, children }: { title: string; subtitle: string; icon: React.ReactNode; children: React.ReactNode }) {
-  return <section className="dashboard-panel rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+  return <section className="dashboard-panel min-w-0 rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
     <div className="flex items-start gap-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{icon}</span><div><h3 className="text-sm font-semibold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">{subtitle}</p></div></div>
     {children}
   </section>;
@@ -67,17 +67,17 @@ export function DashboardAnalytics({ tickets, isDemo, title = "Indicadores opera
       <div><h3 className="text-base font-semibold tracking-tight">{title}</h3><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-[11px] font-medium text-muted-foreground"><span className={`size-1.5 rounded-full ${isDemo ? "bg-amber-500" : "bg-emerald-500"}`} />{isDemo ? "Dados de demonstração" : "Dados da API"}</span>
     </div>
-    <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
+    <div className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,1fr)]">
       <Panel title="Evolução de ocorrências" subtitle={`Tickets criados nos últimos ${period} meses`} icon={<Activity className="size-4" />}>
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <div><p className="text-3xl font-semibold tabular-nums">{periodTotal}</p><p className="text-xs text-muted-foreground">Criados no período seleccionado</p></div>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+          <div><p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{periodTotal}</p><p className="text-xs text-muted-foreground">Criados no período seleccionado</p></div>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">Período
             <select value={period} onChange={(event) => setPeriod(Number(event.target.value) as 3 | 6 | 12)} aria-label="Período do gráfico" className="h-9 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground outline-none focus:ring-2 focus:ring-primary/30">
               <option value={3}>3 meses</option><option value={6}>6 meses</option><option value={12}>12 meses</option>
             </select>
           </label>
         </div>
-        {periodTotal === 0 ? <EmptyChart /> : <svg viewBox="0 0 360 126" role="img" aria-label={`Gráfico de evolução mensal de tickets nos últimos ${period} meses`} className="mt-3 h-36 w-full overflow-visible">
+        {periodTotal === 0 ? <EmptyChart /> : <svg viewBox="0 0 360 126" role="img" aria-label={`Gráfico de evolução mensal de tickets nos últimos ${period} meses`} className="mt-3 h-36 w-full overflow-visible sm:h-44">
           {[26, 65, 104].map((y) => <line key={y} x1="12" x2="348" y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5" />)}
           <polygon points={`18,104 ${points} 342,104`} fill="currentColor" opacity=".07" />
           <polyline points={points} fill="none" stroke="var(--primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
@@ -85,11 +85,11 @@ export function DashboardAnalytics({ tickets, isDemo, title = "Indicadores opera
         </svg>}
       </Panel>
       <Panel title="Distribuição por estado" subtitle="Onde estão as solicitações" icon={<CircleDot className="size-4" />}>
-        {tickets.length === 0 ? <EmptyChart /> : <div className="mt-5 space-y-4">{statuses.map((item) => <div key={item.key}><div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="text-muted-foreground">{item.label}</span><span className="font-semibold tabular-nums">{item.count}</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full transition-[width] duration-700 ease-out ${item.color}`} style={{ width: `${(item.count / maxStatus) * 100}%` }} /></div></div>)}</div>}
+        {tickets.length === 0 ? <EmptyChart /> : <div className="mt-5 space-y-3 sm:space-y-4">{statuses.map((item) => <div key={item.key}><div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="text-muted-foreground">{item.label}</span><span className="font-semibold tabular-nums">{item.count}</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full transition-[width] duration-700 ease-out ${item.color}`} style={{ width: `${(item.count / maxStatus) * 100}%` }} /></div></div>)}</div>}
         <div className="mt-5 rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Ocorrências activas</p><p className="mt-1 text-2xl font-semibold tabular-nums">{totalOpen}</p></div>
       </Panel>
     </div>
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-3">
       <Panel title="Prioridades em aberto" subtitle="Foco para a equipa de suporte" icon={<BarChart3 className="size-4" />}>
         {tickets.length === 0 ? <EmptyChart /> : <div className="mt-5 space-y-4">{priorities.map((item) => <div key={item.key}><div className="mb-1.5 flex items-center justify-between text-xs"><span className="text-muted-foreground">{item.label}</span><span className="font-semibold tabular-nums">{item.count}</span></div><div className="h-2.5 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full transition-[width] duration-700 ease-out ${item.color}`} style={{ width: `${(item.count / maxPriority) * 100}%` }} /></div></div>)}</div>}
       </Panel>
@@ -97,7 +97,7 @@ export function DashboardAnalytics({ tickets, isDemo, title = "Indicadores opera
         {departments.length === 0 ? <EmptyChart /> : <div className="mt-5 space-y-4">{departments.map((item) => <div key={item.label}><div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="min-w-0 truncate text-muted-foreground" title={item.label}>{item.label}</span><span className="font-semibold tabular-nums">{item.count}</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/75 transition-[width] duration-700 ease-out" style={{ width: `${(item.count / maxDepartment) * 100}%` }} /></div></div>)}</div>}
       </Panel>
       <Panel title="Resumo da operação" subtitle="Leitura do estado actual" icon={<Activity className="size-4" />}>
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-3">
           <div className="rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Total de tickets</p><p className="mt-1 text-2xl font-semibold tabular-nums">{tickets.length}</p></div>
           <div className="rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Activos</p><p className="mt-1 text-2xl font-semibold tabular-nums">{totalOpen}</p></div>
           <div className="rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Resolvidos</p><p className="mt-1 text-2xl font-semibold tabular-nums">{statuses.find((item) => item.key === "resolvido")?.count ?? 0}</p></div>
