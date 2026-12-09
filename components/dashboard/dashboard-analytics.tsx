@@ -77,7 +77,9 @@ export function DashboardAnalytics({ tickets, isDemo, title = "Indicadores opera
             </select>
           </label>
         </div>
-        {periodTotal === 0 ? <EmptyChart /> : <svg viewBox="0 0 360 126" role="img" aria-label={`Gráfico de evolução mensal de tickets nos últimos ${period} meses`} className="mt-3 h-36 w-full overflow-visible sm:mt-4 sm:h-48">\n          <title>Evolução mensal de ocorrências</title>\n          <desc>{monthly.map((item) => `${item.label}: ${item.total}`).join("; ")}</desc>
+        {periodTotal === 0 ? <EmptyChart /> : <svg viewBox="0 0 360 126" role="img" aria-label={`Gráfico de evolução mensal de tickets nos últimos ${period} meses`} className="mt-3 h-36 w-full overflow-visible sm:mt-4 sm:h-48">
+          <title>Evolução mensal de ocorrências</title>
+          <desc>{monthly.map((item) => `${item.label}: ${item.total}`).join("; ")}</desc>
           {[26, 65, 104].map((y) => <line key={y} x1="12" x2="348" y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5" />)}
           <polygon points={`18,104 ${points} 342,104`} fill="currentColor" opacity=".07" />
           <polyline points={points} fill="none" stroke="var(--primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
