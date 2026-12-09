@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Users, Building2, Ticket, Wrench } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { StatsCards } from "@/components/dashboard/stats-cards";
@@ -7,12 +8,35 @@ import { DashboardAnalytics } from "@/components/dashboard/dashboard-analytics";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useTickets } from "@/components/providers/ticket-provider";
 import { faculties } from "@/lib/mock/data";
+import { apiRequest } from "@/lib/api/client";
+
+type AdminUserSummary = {
+  id: string;
+  role: string;
+  accountStatus: string;
+  department?: { id: string; organizationalUnit?: { id: string } | null } | null;
+};
 
 export default function AdminDashboardPage() {
-  const { users, isApiMode } = useAuth();
+  const { users, isApiMode, user } = useAuth();
   const { tickets } = useTickets();
-  const activeOperators = users.filter((user) => user.role === "operator" && (user.accountStatus ?? "active") === "active").length;
-  const departments = new Set(users.map((user) => user.departmentId).filter(Boolean)).size;
+  const [apiUsers, setApiUsers] = useState<AdminUserSummary[] | null>(null);
+
+  useEffect(() => {
+    if (!isApiMode || !user) return;
+    let active = true;
+    apiRequest<AdminUserSummary[]>("/api/v1/users")
+      .then((rows) => { if (active) setApiUsers(rows); })
+      .catch(() => { if (active) setApiUsers(null); });
+    return () => { active = false; };
+  }, [isApiMode, user]);
+
+  const demoOperators = users.filter((item) => item.role === "operator" && (item.accountStatus ?? "active") === "active").length;
+  const operatorCount = isApiMode ? apiUsers?.filter((item) => item.role === "operator" && item.accountStatus === "active").length ?? "—" : demoOperators;
+  const userCount = isApiMode ? apiUsers?.length ?? "—" : users.length;
+  const unitCount = isApiMode
+    ? apiUsers ? new Set(apiUsers.map((item) => item.department?.organizationalUnit?.id).filter(Boolean)).size : "—"
+    : faculties.length;
 
   return (
     <PageShell>
@@ -23,13 +47,12 @@ export default function AdminDashboardPage() {
       </section>
       <div className="dashboard-enter dashboard-enter-delay space-y-5">
         <StatsCards stats={[
-          { label: "Utilizadores", value: isApiMode ? "—" : users.length, hint: isApiMode ? "Indicador indisponível na API" : "Contas registadas na demonstração", icon: Users, tone: "blue" },
-          { label: "Unidades", value: isApiMode ? "—" : faculties.length, hint: "Estrutura institucional", icon: Building2, tone: "violet" },
+          { label: "Utilizadores", value: userCount, hint: isApiMode ? "Contas devolvidas pela API" : "Contas da demonstração", icon: Users, tone: "blue" },
+          { label: "Unidades", value: unitCount, hint: isApiMode ? "Unidades com utilizadores associados" : "Unidades de demonstração", icon: Building2, tone: "violet" },
           { label: "Chamados", value: tickets.length, hint: "Ocorrências carregadas", icon: Ticket, tone: "amber" },
-          { label: "Operadores", value: isApiMode ? "—" : activeOperators, hint: "Contas técnicas activas", icon: Wrench, tone: "emerald" },
+          { label: "Operadores activos", value: operatorCount, hint: "Contas técnicas activas", icon: Wrench, tone: "emerald" },
         ]} />
         <DashboardAnalytics tickets={tickets} isDemo={!isApiMode} />
-        {!isApiMode && <p className="text-xs text-muted-foreground">Departamentos com utilizadores associados: {departments}. Os indicadores apresentados pertencem à demonstração local.</p>}
       </div>
     </PageShell>
   );
