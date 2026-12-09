@@ -14,9 +14,8 @@ export default function HomePage() {
     if (!isLoading && user) router.replace(getPostLoginPath(user));
   }, [user, isLoading, router]);
 
-  return user ? (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="flex items-center gap-3 text-sm text-muted-foreground"><span className="size-2 animate-pulse rounded-full bg-primary" />A abrir o seu painel…</div>
-    </div>
-  ) : <WelcomeScreen />;
+  if (isLoading || user) {
+    return <div className="flex min-h-screen items-center justify-center bg-background"><div className="flex items-center gap-3 text-sm text-muted-foreground"><span className="size-2 animate-pulse rounded-full bg-primary" />A preparar o Support_MS…</div></div>;
+  }
+  return <WelcomeScreen />;
 }
