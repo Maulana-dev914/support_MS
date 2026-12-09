@@ -102,9 +102,9 @@ export function TicketsList({
         return (
           <article
             key={ticket.id}
-            className="group rounded-2xl border border-border/80 bg-card p-4 shadow-[0_2px_12px_rgba(15,23,42,0.035)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_12px_28px_rgba(15,23,42,0.07)] sm:p-5"
+            className="group min-w-0 rounded-2xl border border-border/80 bg-card p-3.5 shadow-[0_2px_12px_rgba(22,42,60,0.035)] transition-all duration-200 hover:border-primary/30 hover:shadow-[0_10px_26px_rgba(22,42,60,0.07)] sm:p-5"
           >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
               <div className="flex min-w-0 gap-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Ticket className="size-[18px]" />
@@ -141,7 +141,7 @@ export function TicketsList({
               </div>
             </div>
 
-            <div className="mt-4 flex flex-col gap-3 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-3 flex min-w-0 flex-col gap-3 border-t border-border/70 pt-3 sm:mt-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
                 {(faculty?.name || department) && (
                   <span className="max-w-full truncate">{faculty?.acronym ?? faculty?.name}{faculty?.name && department ? " · " : ""}{department}</span>
@@ -153,7 +153,7 @@ export function TicketsList({
               </div>
               <Link
                 href={`/tickets/details?id=${encodeURIComponent(ticket.id)}`}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
+                className="inline-flex h-9 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary sm:w-auto"
                 aria-label={`Ver detalhes do chamado ${ticket.ticketNumber ?? ticket.id}`}
               >
                 Ver detalhes <ArrowUpRight className="size-4" />

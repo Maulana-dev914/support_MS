@@ -11,8 +11,8 @@ import { DismissibleAlert } from "@/components/ui/dismissible-alert";
 type View = "assigned" | "pending" | "urgent" | "history";
 const labels: Record<TicketStatus,string> = { aberto:"Novo", pendente:"Pendente", em_progresso:"Em resolução", resolvido:"Resolvido", fechado:"Encerrado" };
 const statuses: TicketStatus[] = ["em_progresso","pendente","resolvido"];
-const input = "h-10 w-full rounded-lg border border-slate-200 bg-background px-3 text-sm dark:border-slate-700";
-const area = "min-h-24 w-full rounded-lg border border-slate-200 bg-background px-3 py-2 text-sm dark:border-slate-700";
+const input = "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20";
+const area = "min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20";
 
 export function OperatorTicketsPanel({view="assigned"}:{view?:View}) {
  const {user,isApiMode}=useAuth();
@@ -49,13 +49,13 @@ export function OperatorTicketsPanel({view="assigned"}:{view?:View}) {
    setMessage(cause instanceof Error?cause.message:"Não foi possível guardar a actualização.");
   }
  }
- return <div className="space-y-5">
+ return <div className="min-w-0 space-y-5">
   {message&&<DismissibleAlert message={message} onDismiss={()=>setMessage("")} variant="info"/>}
   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-xl font-semibold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">Consulte e actualize apenas as ocorrências atribuídas à sua conta.</p></div><Button variant="outline" onClick={()=>void refresh()} className="sm:w-auto">Actualizar lista</Button></div>
   <input className={input} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar por código, assunto ou categoria…"/>
   {!visible.length?<div className="rounded-xl border border-dashed p-8 text-center"><p className="font-medium">Nenhuma ocorrência nesta lista</p><p className="mt-1 text-sm text-muted-foreground">{!assigned.length?"O coordenador de TI ainda não atribuiu ocorrências à sua conta.":"Não existem resultados para esta pesquisa."}</p></div>:visible.map(t=>{
    const d=draft(t);const depName=t.departmentName??getDepartment(t.departmentId)?.name;
-   return <article key={t.id} className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
+   return <article key={t.id} className="min-w-0 space-y-4 rounded-2xl border border-border/80 bg-card p-3.5 shadow-[0_2px_12px_rgba(22,42,60,0.035)] sm:p-5">
     <div className="flex flex-wrap gap-2 text-xs"><b className="text-sky-700">{t.ticketNumber??t.id}</b><span className="rounded-full bg-muted px-2 py-1">{labels[t.status]}</span><span className="rounded-full bg-amber-100 px-2 py-1 text-amber-900">Prioridade: {t.priority??"Por definir"}</span></div>
     <div><h3 className="font-semibold">{t.title}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{t.description}</p><p className="mt-2 text-xs text-muted-foreground">{t.category??"Sem categoria"} · {depName??"Departamento não identificado"}{t.sectorName?" · "+t.sectorName:""}{t.location?" · "+t.location:""}</p>{(t.equipmentType||t.equipmentIdentifier)&&<p className="mt-1 text-xs text-muted-foreground">Equipamento: {[t.equipmentType,t.equipmentBrand,t.equipmentModel,t.equipmentIdentifier].filter(Boolean).join(" · ")}</p>}</div>
     <Link href={`/tickets/details?id=${encodeURIComponent(t.id)}`} className="inline-flex text-sm font-medium text-primary hover:underline">Abrir detalhes, comentários e histórico →</Link>
