@@ -43,7 +43,7 @@ jobs:
           NEXT_PUBLIC_SUPPORT_MS_API_URL: ${{ vars.SUPPORT_MS_API_URL }}
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./out
 
